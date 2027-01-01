@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [3.3.0] – 2027-01-01 · not yet deployed
+## [3.3.0] – 2027-01-01 · GAS @174
 
 ### Added
 - **What's new:** one sentence in Stats about the biggest lasting change in mileage, comparing up to six recent tanks with the ones before.
