@@ -99,15 +99,20 @@
                             </div>
                         </div>
 
-                        <div>
-                            <div class="flex items-center gap-2 mb-1">
-                                <label class="!mb-0 text-[0.7rem] uppercase">🏎️ Odometer (KM)</label>
-                                <button type="button" id="fullTankToggle" onclick="toggleFullTank()"
-                                    class="tank-toggle tank-toggle-full text-[0.6rem] font-black uppercase tracking-widest px-2 py-1 rounded border-2 border-[var(--border)]">✓ Full</button>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <div class="flex items-center mb-1"><label for="km-reading" class="!mb-0 text-[0.7rem] uppercase">🏎️ Odometer (KM)</label></div>
+                                <input type="number" name="km_reading" id="km-reading" step="0.1" inputmode="decimal" required
+                                    class="neo-input h-11" />
                             </div>
-                            <input type="number" name="km_reading" id="km-reading" step="0.1" inputmode="decimal" required
-                                class="neo-input h-11" />
-                            <input type="checkbox" name="full_tank" id="ft" class="hidden" checked />
+                            <div>
+                                <div class="flex items-center mb-1"><span id="fillTypeLabel" class="text-[0.7rem] uppercase">🛢️ Fill Type</span></div>
+                                <div id="fillTypeChips" role="group" aria-labelledby="fillTypeLabel" class="flex gap-1 h-11">
+                                    <button type="button" onclick="setFullTank(true)" data-full="true" aria-pressed="true" class="fuel-chip selected">Full Tank</button>
+                                    <button type="button" onclick="setFullTank(false)" data-full="false" aria-pressed="false" class="fuel-chip">Partial</button>
+                                </div>
+                                <input type="checkbox" name="full_tank" id="ft" class="hidden" checked />
+                            </div>
                         </div>
                     </div>
 
@@ -116,7 +121,7 @@
                             <div>
                                 <label class="text-[0.7rem] uppercase">Quantity (L)</label>
                                 <input type="number" name="fuel_qty" id="fuel-qty" step="0.01" inputmode="decimal" required
-                                    oninput="calculateTotal()" class="neo-input !bg-white !text-black h-11" />
+                                    oninput="useQuantity()" class="neo-input !bg-white !text-black h-11" />
                             </div>
                             <div class="flex flex-col items-center justify-end pb-2 text-[0.65rem] font-black uppercase opacity-30 tracking-widest text-center leading-tight"><span>×</span><span>rate</span></div>
                             <div>
@@ -127,10 +132,11 @@
                         </div>
                         <div id="total_cost_card"
                             class="p-3 border-dashed border-2 border-[var(--border)] rounded-lg flex justify-between items-center bg-[var(--primary)] text-[var(--black)]">
-                            <span class="text-xs font-black uppercase">Total Amount</span>
-                            <div class="text-2xl font-black">
-                                <span>₹</span><span id="t_display">0.00</span>
-                                <input type="hidden" name="refill_amount" id="refill-total" />
+                            <label for="refill-total" class="!mb-0 text-xs font-black uppercase">Total Amount</label>
+                            <div class="flex items-center gap-1 text-2xl font-black">
+                                <span>₹</span>
+                                <input type="number" name="refill_amount" id="refill-total" step="0.01" min="0" inputmode="decimal"
+                                    placeholder="0.00" oninput="useTotal()" class="total-input" />
                             </div>
                         </div>
                     </div>

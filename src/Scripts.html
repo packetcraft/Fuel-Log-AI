@@ -10,7 +10,8 @@
         efficiencies: {},
         logFilter: 'ALL',
         logVisible: 50,
-        chartPeriod: 'ALL'
+        chartPeriod: 'ALL',
+        totalTyped: false // true: rupee total was typed, so litres are derived from it
     };
 
     const ui = {
@@ -138,13 +139,13 @@
         });
     }
 
-    function toggleFullTank() {
-        const cb = document.getElementById('ft');
-        cb.checked = !cb.checked;
-        const btn = document.getElementById('fullTankToggle');
-        btn.textContent = cb.checked ? '✓ Full' : 'Partial';
-        btn.classList.toggle('tank-toggle-full', cb.checked);
-        btn.classList.toggle('tank-toggle-partial', !cb.checked);
+    function setFullTank(isFull) {
+        document.getElementById('ft').checked = isFull;
+        document.querySelectorAll('#fillTypeChips .fuel-chip').forEach(btn => {
+            const active = btn.dataset.full === String(isFull);
+            btn.classList.toggle('selected', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
     }
 
     function toggleScanMenu() { document.getElementById('scanMenu').classList.toggle('hidden'); }
@@ -288,12 +289,29 @@
         predictOdometer(v);
     }
 
+    function useQuantity() {
+        state.totalTyped = false;
+        calculateTotal();
+    }
+
+    function useTotal() {
+        state.totalTyped = true;
+        calculateTotal();
+    }
+
+    // Fills in whichever of litres / total the user did not type.
     function calculateTotal() {
-        const q = parseFloat(document.getElementById("fuel-qty").value) || 0;
+        const qtyEl = document.getElementById("fuel-qty");
+        const totalEl = document.getElementById("refill-total");
         const p = parseFloat(document.getElementById("fuel-price").value) || 0;
-        const total = (q * p).toFixed(2);
-        document.getElementById("refill-total").value = total;
-        document.getElementById("t_display").textContent = total;
+        if (state.totalTyped) {
+            const t = parseFloat(totalEl.value) || 0;
+            qtyEl.value = t > 0 && p > 0 ? (t / p).toFixed(2) : '';
+            qtyEl.classList.toggle('qty-empty', !qtyEl.value);
+        } else {
+            const q = parseFloat(qtyEl.value) || 0;
+            totalEl.value = q > 0 && p > 0 ? (q * p).toFixed(2) : '';
+        }
     }
 
     function submitEntry(e) {
@@ -313,10 +331,8 @@
                 updateDateDisplay();
                 document.getElementById("pump-location").value = "";
                 selectFuelType('petrol');
-                const ftBtn = document.getElementById('fullTankToggle');
-                ftBtn.textContent = '✓ Full';
-                ftBtn.classList.add('tank-toggle-full');
-                ftBtn.classList.remove('tank-toggle-partial');
+                setFullTank(true);
+                state.totalTyped = false;
                 document.getElementById('fuel-qty').classList.add('qty-empty');
                 document.getElementById('notes').rows = 1;
                 const firstRadio = document.querySelector('.vehicle-radio');
@@ -742,7 +758,7 @@
                             }
                         });
                         updateDateDisplay();
-                        calculateTotal();
+                        useQuantity();
                         const notesField = document.getElementById('notes');
                         const aiNotes = res.data.notes || "";
                         navigator.geolocation.getCurrentPosition(

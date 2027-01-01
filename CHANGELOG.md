@@ -6,6 +6,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.11.0] – 2027-01-01 · not yet deployed
+
+### Added
+- **Editable total:** typing a rupee amount fills in the litres from the price. Changing the price keeps whichever value was typed and recalculates the other.
+
+### Changed
+- **Fill Type:** the `✓ Full / Partial` toggle beside the Odometer label is now two buttons, Full Tank and Partial, in their own field.
+
+---
+
 ## [2.10.0] – 2027-01-01 · GAS @169
 
 ### Fixed

@@ -124,10 +124,22 @@
         box-shadow: 2px 2px 0px var(--shadow);
     }
 
-    /* Full Tank Toggle */
-    .tank-toggle { transition: all 0.15s; }
-    .tank-toggle-full  { background: var(--primary) !important; color: var(--black) !important; opacity: 1; }
-    .tank-toggle-partial { background: var(--card-bg) !important; color: var(--text) !important; opacity: 0.55; }
+    /* Editable rupee total */
+    .total-input {
+        width: 8.5rem;
+        height: 2.5rem;
+        padding: 0 0.5rem;
+        background: #ffffff;
+        color: #1a1a1a;
+        border: 2px solid var(--border);
+        border-radius: 8px;
+        font-weight: 900;
+        text-align: right;
+        appearance: textfield;
+        -moz-appearance: textfield;
+    }
+    .total-input::-webkit-inner-spin-button { display: none; }
+    .total-input:focus { outline: 2px solid var(--black); }
 
     .date-custom { color: transparent !important; }
     .date-custom::-webkit-calendar-picker-indicator { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

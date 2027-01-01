@@ -1,4 +1,4 @@
-# ⚡ Fuel Log AI // Protocol v2.10
+# ⚡ Fuel Log AI // Protocol v2.11
 
 > **Status:** UPLINK_ACTIVE  
 > **Theme:** Neo-Brutalist // Cyber-Yellow  
@@ -8,13 +8,17 @@
 
 Fuel Log AI — Mobile Receipt Scanning & Analytics
 
-**Version:** 2.10.0 (Reliability & Mobile Layout)  
+**Version:** 2.11.0 (Fill Type & Editable Total)  
 **Engine:** Gemini 3.5 Flash-Lite
 
 An AI-powered vehicle expense tracker built on **Google Apps Script** + **Gemini**.
 This application uses AI to scan fuel receipts and provide location-aware market insights.
 
-### 🌟 New in v2.10.0
+### 🌟 New in v2.11.0
+- **Fill Type buttons:** Full Tank and Partial are two clear buttons beside the odometer.
+- **Editable total:** Type the rupee amount and the app fills in the litres, or type litres as before.
+
+### v2.10.0
 - **Safer saves:** A failed save now shows an error and keeps the form, instead of showing "Log Confirmed".
 - **Correct odometer per vehicle:** Switching vehicles replaces an auto-filled reading; a reading you typed is kept.
 - **Correct dates:** Logs use the sheet's time zone, and scanned receipt dates appear on the form.

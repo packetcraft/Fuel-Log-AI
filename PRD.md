@@ -1,6 +1,6 @@
 # Product Requirement Document (PRD): Fuel Log AI
 
-**Version:** 2.10.0 (Reliability & Mobile Layout)  
+**Version:** 2.11.0 (Fill Type & Editable Total)  
 **Status:** Active  
 **Date:** 2026-06-07  
 **Author:** Product Management Team (AI)
@@ -48,7 +48,7 @@
 -   **Manual Entry & Validation:**
     -   User can edit AI-extracted values or enter data manually if no receipt is available.
     -   Mandatory fields: `Vehicle Name`, `KM Reading`, `Fuel Quantity`, `Price / L`.
-    -   Optional fields: `Pump Location`, `Notes` (AI result or free text), `Full Tank` (checkbox, checked by default).
+    -   Optional fields: `Pump Location`, `Notes` (AI result or free text), `Fill Type` (Full Tank / Partial buttons, Full Tank by default).
     -   Fuel types supported: **Petrol**, **Diesel**, **CNG**.
 
 -   **Data Persistence:**
@@ -147,7 +147,7 @@ The application's UI follows a **Neo-Brutalist** design philosophy: high-contras
 3.  **Bottom Nav:** Fixed 4-column bar with SVG icons and labels (Add, Logs, Stats, Market). Active tab highlighted with primary yellow (`nav-active`). Tab switch triggers a `fadeIn` animation.
 
 ### Tab Details
-- **Add Tab:** Form grouped into 3 visual blocks — a) Vehicle radio + Fuel Type chips grid, b) Full-width Odometer with inline `✓ Full / Partial` toggle + Fuel math row (Qty × Price = Total), c) Date/Location row. Qty field has dashed yellow emphasis when empty. Notes collapses to 1 row by default.
+- **Add Tab:** Form grouped into 3 visual blocks — a) Vehicle radio + Fuel Type chips grid, b) Odometer + Fill Type (Full Tank / Partial) grid, then Fuel math row (Qty × Price = Total; typing a Total derives Qty), c) Date/Location row. Qty field has dashed yellow emphasis when empty. Notes collapses to 1 row by default.
 - **Logs Tab:** Scrollable card list. Each card shows date, vehicle+efficiency dot, fuel qty badge, full/partial label, notes snippet, cost, and price/L.
 - **Stats Tab:** Per-vehicle summary cards + Chart.js line chart.
 - **Market Tab:** City header, AI insight, Petrol/Diesel price cards, and source links.
@@ -225,7 +225,10 @@ The application's UI follows a **Neo-Brutalist** design philosophy: high-contras
 - **AppSheet Automation Hook:** `processAppSheetReceipt(rowId)` stub in `Code.gs`.
 - **Mission Report Resilience:** High-priority z-index layering for the HUD overlay.
 
-### 🛡️ v2.10 – Reliability & Mobile Layout (Current)
+### ⛽ v2.11 – Fill Type & Editable Total (Current)
+- Full Tank / Partial shown as two buttons; rupee total can be typed to derive litres.
+
+### 🛡️ v2.10 – Reliability & Mobile Layout
 - Save errors, per-vehicle odometer prediction, and date handling fixed; Add tab layout fixed on phones; AI model moved to `gemini-3.5-flash-lite`. See `CHANGELOG.md`.
 
 ### ♿ v2.9 – Accessibility & Tooling
