@@ -12,18 +12,17 @@
     <div id="app">
         <header>
             <h1>Fuel Log AI</h1>
-            <button type="button" id="scanBtn" class="pri">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8h8M8 12h8M8 16h4" /></svg>
-                Scan receipt
-            </button>
-            <button type="button" id="themeBtn" aria-label="Switch dark or light mode">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></svg>
-            </button>
+            <button type="button" id="scanTop" class="pri" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8h8M8 12h8M8 16h4" /></svg>Scan</button>
             <input type="file" id="cam" accept="image/*" hidden />
         </header>
 
         <main>
             <form id="tab0" novalidate>
+                <button type="button" id="scanBtn" class="pri">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8h8M8 12h8M8 16h4" /></svg>
+                    <span><b>Scan receipt</b>Fills in litres, price, date and station</span>
+                </button>
+
                 <div id="carPick" class="seg cars" role="group" aria-label="Vehicle"></div>
 
                 <div class="two">
@@ -38,40 +37,43 @@
                     </div>
                 </div>
 
-                <div class="two">
+                <div class="trio">
                     <div>
                         <label for="fuel-qty">Litres</label>
                         <input type="number" id="fuel-qty" step="0.01" inputmode="decimal" placeholder="0.00" />
                     </div>
                     <div>
-                        <label for="fuel-price">Price per litre (₹)</label>
+                        <label for="fuel-price">₹ per litre</label>
                         <input type="number" id="fuel-price" step="0.01" inputmode="decimal" />
                     </div>
-                </div>
-
-                <div class="card total">
-                    <label for="refill-total">Total ₹</label>
-                    <input type="number" id="refill-total" step="0.01" inputmode="decimal" placeholder="0.00" />
+                    <div>
+                        <label for="fuelPick">Fuel</label>
+                        <select id="fuelPick">
+                            <option value="petrol">Petrol</option>
+                            <option value="diesel">Diesel</option>
+                            <option value="cng">CNG</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="two">
                     <div>
-                        <label for="refill-date">Date</label>
-                        <div class="date"><input type="date" id="refill-date" /><span></span></div>
+                        <label for="refill-total">Total ₹</label>
+                        <input type="number" id="refill-total" step="0.01" inputmode="decimal" placeholder="0.00" />
                     </div>
                     <div>
-                        <label for="pump-location">Station</label>
-                        <div class="station">
-                            <input type="text" id="pump-location" list="stationOptions" placeholder="Name" autocomplete="off" />
-                            <button type="button" id="gpsBtn" aria-label="Use my location"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z" /><circle cx="12" cy="9.500" r="2.300" /></svg></button>
-                        </div>
-                        <datalist id="stationOptions"></datalist>
+                        <label for="refill-date">Date</label>
+                        <div class="date"><input type="date" id="refill-date" /><span></span></div>
                     </div>
                 </div>
 
                 <div>
-                    <div class="row"><span class="lab">Fuel</span><button type="button" id="noteBtn" class="link">+ Add note</button></div>
-                    <div id="fuelPick" class="seg" role="group" aria-label="Fuel"></div>
+                    <div class="row"><label for="pump-location">Station</label><button type="button" id="noteBtn" class="link">+ Add note</button></div>
+                    <div class="station">
+                        <input type="text" id="pump-location" list="stationOptions" placeholder="Name" autocomplete="off" />
+                        <button type="button" id="gpsBtn" aria-label="Use my location"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z" /><circle cx="12" cy="9.500" r="2.300" /></svg></button>
+                    </div>
+                    <datalist id="stationOptions"></datalist>
                 </div>
 
                 <div id="noteRow" hidden>
@@ -84,7 +86,7 @@
             <section id="tab3" hidden></section>
         </main>
 
-        <div id="saveBar"><button type="submit" form="tab0" id="saveBtn" class="pri big">Save refill</button></div>
+        <div id="saveBar"><button type="submit" form="tab0" id="saveBtn" class="big">Save refill</button></div>
         <nav id="nav" aria-label="Screens"></nav>
     </div>
 

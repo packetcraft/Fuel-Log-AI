@@ -224,9 +224,13 @@
         add.onclick = openNewCar;
         $('carPick').append(add);
         pick($('fillPick'), [[true, 'Full'], [false, 'Partial']], state.full, v => { state.full = v; renderAdd(); });
-        pick($('fuelPick'), ['petrol', 'diesel', 'cng'].map(f => [f, f === 'cng' ? 'CNG' : capital(f)]), state.fuel, v => { state.fuel = v; renderAdd(); });
+        $('fuelPick').value = state.fuel;
+        showSaveReady();
         fillOdometer();
     }
+
+    // Scan is the main button until there is something to save.
+    function showSaveReady() { $('saveBtn').classList.toggle('pri', num($('fuel-qty').value) > 0); }
 
     function lastFuel(car) { return String(logsOf(car).pop()?.fuel_type || 'petrol').toLowerCase(); }
 
@@ -250,6 +254,7 @@
             const qty = num($('fuel-qty').value);
             $('refill-total').value = qty > 0 && price > 0 ? (qty * price).toFixed(2) : '';
         }
+        showSaveReady();
     }
 
     function latestPrice() {
@@ -633,7 +638,9 @@
                 ${months.map(m => `<div class="bar"><span>${m.name}</span><i style="width:${Math.max(2, m.sum / top * 100)}%"></i><span>${rupees(m.sum)}</span></div>`).join('')}</div>
             ${cards}
             <div class="card"><h3>Mileage by tank (km per litre)</h3><div id="chartPick" class="seg" style="margin-top:8px" role="group" aria-label="Period"></div><svg id="effChart" role="img" aria-label="Mileage of each vehicle over time"></svg></div>
-            <div class="card"><h3>All time</h3><div class="three"><div><b>${Math.round(allKm).toLocaleString('en-IN')}</b><span class="hint">km tracked</span></div><div><b>${Math.round(litres).toLocaleString('en-IN')}</b><span class="hint">litres</span></div><div><b>${rupees(total)}</b><span class="hint">spent</span></div></div></div>`;
+            <div class="card"><h3>All time</h3><div class="three"><div><b>${Math.round(allKm).toLocaleString('en-IN')}</b><span class="hint">km tracked</span></div><div><b>${Math.round(litres).toLocaleString('en-IN')}</b><span class="hint">litres</span></div><div><b>${rupees(total)}</b><span class="hint">spent</span></div></div></div>
+            <div><span class="lab">Appearance</span><div id="themePick" class="seg" role="group" aria-label="Appearance"></div></div>`;
+        pick($('themePick'), [['', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], appearance(), setAppearance);
         pick($('chartPick'), [[3, '3 months'], [6, '6 months'], [0, 'All']], state.chartMonths, v => { state.chartMonths = v; renderStats(); });
         drawChart();
     }
@@ -734,6 +741,7 @@
         [...$('nav').children].forEach((b, i) => { b.onclick = () => setTab(i); });
         TABS.forEach((t, i) => { $('tab' + i).hidden = i !== index; });
         $('saveBar').hidden = index !== 0;
+        $('scanTop').hidden = index === 0;
         document.querySelector('main').scrollTop = 0;
         TABS[index][2]();
     }
@@ -761,15 +769,22 @@
         }
     }
 
-    function setTheme(theme) {
-        document.documentElement.dataset.theme = theme;
-        try { localStorage.setItem('theme', theme); } catch (e) { console.warn('Theme not saved:', e); }
+    // Appearance: '' follows the phone, or a fixed 'light' / 'dark' chosen in Stats.
+    const darkPhone = window.matchMedia('(prefers-color-scheme: dark)');
+    function appearance() {
+        try { return localStorage.getItem('appearance') || ''; } catch { return ''; }
+    }
+    function applyTheme() {
+        document.documentElement.dataset.theme = appearance() || (darkPhone.matches ? 'dark' : 'light');
+        if (state.tab === 2) renderStats();
+    }
+    function setAppearance(value) {
+        try { localStorage.setItem('appearance', value); } catch { return toast("This browser can't remember the setting."); }
+        applyTheme();
     }
 
     window.addEventListener('load', () => {
-        let theme = 'light';
-        try { theme = localStorage.getItem('theme') || 'light'; } catch (e) { console.warn('Theme not read:', e); }
-        setTheme(theme);
+        applyTheme();
 
         bindDate($('refill-date'));
         $('tab0').onsubmit = submitForm;
@@ -783,12 +798,10 @@
         $('noteBtn').onclick = () => { $('noteRow').hidden = false; $('noteBtn').hidden = true; $('notes').focus(); };
         $('gpsBtn').onclick = () => locate(c => { $('pump-location').value = `${c.latitude.toFixed(3)},${c.longitude.toFixed(3)}`; },
             () => toast("Couldn't get your location."), { enableHighAccuracy: true, timeout: 5000 });
-        $('scanBtn').onclick = openScan;
+        $('scanBtn').onclick = $('scanTop').onclick = openScan;
+        $('fuelPick').onchange = e => { state.fuel = e.target.value; };
         $('cam').onchange = scanFile;
-        $('themeBtn').onclick = () => {
-            setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
-            if (state.tab === 2) renderStats();
-        };
+        darkPhone.addEventListener('change', applyTheme);
         $('busy').addEventListener('cancel', e => e.preventDefault());
         window.addEventListener('resize', drawChart);
 

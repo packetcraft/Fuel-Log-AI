@@ -69,7 +69,7 @@ This application uses AI to scan fuel receipts and provide location-aware market
 
 | Feature | Description |
 | :--- | :--- |
-| 📷 **Scan Receipt** | Button in the top bar of every screen; take a photo or choose from the gallery, then check the result before saving |
+| 📷 **Scan Receipt** | Main button on Add, and in the top bar of other screens; take a photo or choose from the gallery, then check the result before saving |
 | 🤖 **AI Receipt Decoding** | Gemini 3.5 Flash-Lite extracts Qty, Price, Vendor, City & Area from receipt images |
 | 📍 **GPS in Notes** | Coordinates are added to the note when the scanned receipt is from today |
 | 🗜️ **Image Compression** | Client-side resize to max 1200px + 0.7 JPEG quality before API call |
@@ -79,7 +79,7 @@ This application uses AI to scan fuel receipts and provide location-aware market
 | 💰 **Live Market Scan** | GPS-based city lookup → Gemini fetches today's Petrol/Diesel prices with sources; cached 4 hrs in `sessionStorage` |
 | 📊 **Stats & Chart** | 30-day spend, six-month bars, per-vehicle mileage and cost per km, and a mileage line chart |
 | 🃏 **Logs** | Refills grouped by month with monthly totals, 50 at a time |
-| 🌙 **Dark Mode** | Manual toggle, persisted via `localStorage`, full CSS-variable theming |
+| 🌙 **Dark Mode** | Follows the phone; can be fixed to Light or Dark at the bottom of Stats |
 | 📝 **Station Autocomplete** | `<datalist>` suggests previously used pump locations |
 | ⚡ **Price Memory** | Auto-fills last recorded fuel price on new entry |
 | ⛽ **Fuel Types** | Petrol / Diesel / CNG |

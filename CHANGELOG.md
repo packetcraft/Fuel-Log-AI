@@ -15,13 +15,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Market: comparison with the last price paid, and a Refresh button.
 
 ### Changed
-- All screens redesigned: scan button in the top bar, Save always visible, dates as "01 Jan 2027", fuel type remembered per vehicle, vehicle colours and icons.
+- All screens redesigned: large Scan receipt button on Add and a small one on other screens, Save always visible, dates as "01 Jan 2027", fuel type remembered per vehicle, vehicle colours and icons.
 - Stats: 30-day spend, six-month bars, cost per km, and mileage against the vehicle's own average. Replaces the S–C grade and the "STABLE" trend, which never changed.
 - Cost per km no longer counts the first fill, which paid for distance that was never tracked.
 - Sheet writes use a lock, and text starting with `=` or `+` is stored as text rather than run as a formula.
 
+- Fuel type is a small drop-down beside Litres and price; Total shares a row with Date.
+- Dark mode follows the phone. It can be fixed to Light or Dark at the bottom of Stats.
+
 ### Removed
-- Tailwind CDN and Chart.js.
+- Tailwind CDN and Chart.js, and the dark mode button in the top bar.
 
 ---
 
