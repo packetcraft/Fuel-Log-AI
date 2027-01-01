@@ -6,6 +6,16 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [3.3.0] – 2027-01-01 · not yet deployed
+
+### Added
+- **What's new:** one sentence in Stats about the biggest lasting change in mileage, comparing up to six recent tanks with the ones before.
+- **Next refill forecast:** a fuel dial for each vehicle with the expected date and cost, from the usual gap between its last refills.
+- **Best pump for your money:** stations ranked by how much more they cost than the cheapest price paid within 30 days, and what dearer fills cost over 12 months.
+- Tap a point on the mileage chart to see that refill and edit it.
+
+---
+
 ## [3.2.0] – 2027-01-01 · GAS @173
 
 ### Added

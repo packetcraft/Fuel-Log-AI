@@ -1,7 +1,7 @@
 <script>
     const DAY = 864e5;
     const PAGE = 50;
-    const VERSION = '3.2.0';
+    const VERSION = '3.3.0';
 
     const state = {
         logs: [],
@@ -294,6 +294,86 @@
         return `<div class="card" id="race"><h3>${cars.length === 2 ? cars.map(c => esc(c.car)).join(' vs ') : 'Car race'}, last 30 days</h3>
             ${cars.map(c => `<div class="lane"><div class="track"><div style="--at:${(c.km / cars[0].km).toFixed(3)}">${carIcon(c.car)}</div></div><span><b>${c.km.toLocaleString('en-IN')} km</b><small>${esc(c.car)}</small></span></div>`).join('')}
             <p><b>${lead ? `${esc(cars[0].car)} leads by about ${lead.toLocaleString('en-IN')} km` : 'Neck and neck!'}</b></p><p class="hint">Estimated from odometer readings, up to each car's last refill.</p></div>`;
+    }
+
+    /* ---------- What the numbers mean ---------- */
+
+    const isCoords = s => /^-?\d+\.?\d*,\s*-?\d+\.?\d*$/.test(String(s).trim());
+    const median = list => { const s = [...list].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+    const daysApart = (a, b) => Math.round((toDate(b) - toDate(a)) / DAY);
+
+    // The biggest lasting change in mileage, in one sentence. Single tanks vary too much, so compare groups of at least three.
+    function insightCard() {
+        const shifts = state.vehicles.filter(car => !misfits(car).length).map(car => {
+            const values = mileage(car).map(m => m.value), n = Math.min(6, Math.floor(values.length / 2));
+            const now = average(values.slice(-n)), before = average(values.slice(0, -n));
+            return { car, n, now, before, change: n >= 3 ? (now - before) / before * 100 : 0, known: n >= 3 };
+        }).filter(s => s.known).sort((a, b) => a.change - b.change);
+        if (!shifts.length) return '';
+        const worst = shifts[0], best = shifts[shifts.length - 1];
+        const s = worst.change <= -8 ? worst : best.change >= 8 ? best : null;
+        if (!s) return '<div class="card insight"><h3>What\'s new</h3><p>Mileage is holding steady. Nothing needs attention.</p></div>';
+        const down = s.change < 0;
+        return `<div class="card insight"><h3>What's new</h3><p><b>${esc(s.car)}'s mileage is ${down ? 'down' : 'up'} ${Math.abs(s.change).toFixed(0)}%.</b> It averaged ${s.now.toFixed(1)} km/L over the last ${s.n} tanks, against ${s.before.toFixed(1)} before.${down ? ' City traffic can do this. If your driving has not changed, check the tyre pressure and service.' : ''}</p></div>`;
+    }
+
+    // When the next refill is due, from the usual gap between the last six. Needs at least three gaps.
+    function forecast(car) {
+        const odd = new Set(misfits(car).map(m => m.log));
+        const logs = logsOf(car).filter(l => !odd.has(l) && dayOf(l) <= today()).slice(-7);
+        const gaps = logs.slice(1).map((l, i) => daysApart(dayOf(logs[i]), dayOf(l))).filter(d => d > 0);
+        if (gaps.length < 3) return null;
+        const usual = Math.max(1, Math.round(median(gaps))), last = logs[logs.length - 1], gone = daysApart(dayOf(last), today());
+        const due = toDate(dayOf(last));
+        due.setDate(due.getDate() + usual);
+        const price = num([...logs].reverse().find(l => num(l.fuel_price) > 0)?.fuel_price);
+        return { usual, gone, due: isoDay(due), level: Math.max(0, 1 - gone / usual), cost: Math.round(median(logs.map(l => num(l.fuel_qty))) * price / 100) * 100 };
+    }
+
+    function forecastRow(car) {
+        const f = forecast(car);
+        if (!f) return '';
+        const cost = f.cost ? `, about ${rupees(f.cost)}` : '';
+        const text = f.gone > f.usual * 2 ? `<b>No refill for ${f.gone} days</b>` : f.gone >= f.usual ? `<b>Refill due about now${cost}</b>` : `<b>Next refill around ${shortDate(f.due)}${cost}</b>`;
+        return `<div class="next"><svg class="dial" viewBox="0 0 100 68" aria-hidden="true"><path d="M12 50A38 38 0 0 1 88 50"/><path class="low" d="M12 50A38 38 0 0 1 20 26.500"/><text x="8" y="66">E</text><text x="84" y="66">F</text><g style="--turn:${Math.round(-75 + 150 * f.level)}deg"><path d="M50 50V19"/></g><circle cx="50" cy="50" r="6"/></svg>
+            <p>${text}<span class="hint">You usually refill every ${f.usual} days</span></p></div>`;
+    }
+
+    // Compares each fill only with fills of the same fuel within 30 days, because prices change over the year.
+    function pumpCard() {
+        const fills = state.logs.filter(l => num(l.fuel_price) > 0 && num(l.fuel_qty) > 0);
+        const extra = new Map(), fuelOf = l => String(l.fuel_type || 'petrol').toLowerCase();
+        fills.forEach(l => {
+            const near = fills.filter(o => o !== l && fuelOf(o) === fuelOf(l) && Math.abs(daysApart(dayOf(l), dayOf(o))) <= 30);
+            if (near.length) extra.set(l, num(l.fuel_price) - Math.min(num(l.fuel_price), ...near.map(o => num(o.fuel_price))));
+        });
+        const pumps = new Map();
+        extra.forEach((more, l) => {
+            const name = String(l.pump_location || '').trim().replace(/\s+/g, ' ');
+            if (!/[a-z]/i.test(name) || isCoords(name)) return;
+            const key = name.toLowerCase();
+            if (!pumps.has(key)) pumps.set(key, { name, more: [] });
+            pumps.get(key).more.push(more);
+        });
+        const list = [...pumps.values()].filter(p => p.more.length >= 2).map(p => ({ name: p.name, visits: p.more.length, more: average(p.more) })).sort((a, b) => a.more - b.more);
+        if (list.length < 2) return '';
+        const top = Math.max(...list.map(p => p.more)), year = daysAgo(365);
+        const lost = [...extra].filter(([l]) => dayOf(l) > year).reduce((s, [l, more]) => s + more * num(l.fuel_qty), 0);
+
+        // Did dearer fuel (over 8% more) go further? It is burnt in the tank that follows.
+        const ratios = state.vehicles.flatMap(car => {
+            const tanks = mileage(car), usual = average(tanks.map(t => t.value)), logs = logsOf(car);
+            return tanks.filter(t => {
+                const fill = logs[logs.indexOf(t.log) - 1];
+                return fill && !t.joined && isFull(fill) && extra.get(fill) > num(fill.fuel_price) * 0.08;
+            }).map(t => t.value / usual);
+        });
+        const gain = (average(ratios) - 1) * 100;
+        const dear = ratios.length >= 3 ? `After ${ratios.length} tanks of dearer fuel, mileage was ${Math.abs(gain) < 3 ? 'about the same' : `${Math.abs(gain).toFixed(0)}% ${gain > 0 ? 'better' : 'worse'}`}.`
+            : ratios.length ? `Only ${ratios.length} full ${ratios.length > 1 ? 'tanks' : 'tank'} of much dearer fuel so far, too few to say if mileage improves.` : '';
+        return `<div class="card" id="pumps"><h3>Best pump for your money</h3>${list.slice(0, 5).map((p, i) => `<div class="pumprow"><span><b>${i + 1}. ${esc(p.name)}</b><small>${p.visits} refills</small></span><span class="${p.more < 1 ? 'good' : ''}"><b>${p.more < 1 ? 'Cheapest' : `+₹${p.more.toFixed(1)} a litre`}</b></span><i style="width:${Math.max(3, p.more / Math.max(1, top) * 100)}%"></i></div>`).join('')}
+            ${lost >= 100 ? `<p><b>Dearer fills cost about ${rupees(Math.round(lost / 10) * 10)} extra</b> in the last 12 months.</p>` : ''}
+            <p class="hint">Compared with the cheapest price you paid within 30 days. ${dear}</p></div>`;
     }
 
     /* ---------- Entries that need a look ---------- */
@@ -761,7 +841,6 @@
         const shown = list.slice(0, state.logVisible);
         shown.forEach(l => months.get(dayOf(l).slice(0, 7)).logs.push(l));
 
-        const isCoords = s => /^-?\d+\.?\d*,\s*-?\d+\.?\d*$/.test(String(s).trim());
         const row = l => {
             const station = l.pump_location && !isCoords(l.pump_location) ? ', ' + esc(l.pump_location) : '';
             const value = values.get(l);
@@ -896,7 +975,7 @@
             const verdict = Math.abs(diff) <= 2 ? 'Mileage is steady' : `Mileage is ${diff > 0 ? 'up' : 'down'}, ${Math.abs(diff).toFixed(0)}% ${diff > 0 ? 'above' : 'below'} its earlier average`;
             return `<div class="card stack"><h3>${carName(car)}</h3>
                 <div class="two"><div><div class="num">${last.toFixed(1)}</div><p class="hint">km per litre, last tank</p></div><div><div class="num">₹${cost.toFixed(2)}</div><p class="hint">fuel cost per km</p></div></div>
-                <div><p class="${diff > 2 ? 'good' : diff < -2 ? 'bad' : ''}"><b>${verdict}</b></p><p class="hint">Average ${average(values).toFixed(1)}, best ${Math.max(...values).toFixed(1)}, lowest ${Math.min(...values).toFixed(1)}</p></div></div>`;
+                <div><p class="${diff > 2 ? 'good' : diff < -2 ? 'bad' : ''}"><b>${verdict}</b></p><p class="hint">Average ${average(values).toFixed(1)}, best ${Math.max(...values).toFixed(1)}, lowest ${Math.min(...values).toFixed(1)}</p></div>${forecastRow(car)}</div>`;
         }).join('');
 
         const litres = state.logs.reduce((s, l) => s + num(l.fuel_qty), 0), total = state.logs.reduce((s, l) => s + num(l.refill_amount), 0);
@@ -905,8 +984,8 @@
                 ${before ? `<p class="${now > before ? 'bad' : 'good'}"><b>${rupees(Math.abs(now - before))} ${now > before ? 'more' : 'less'}</b> than the 30 days before</p>` : ''}
                 ${months.map(m => `<div class="bar"><span>${m.name}</span><i style="width:${Math.max(2, m.sum / top * 100)}%"></i><span>${rupees(m.sum)}</span></div>`).join('')}</div>`;
         const empty = `<p class="card">${state.loaded ? 'No refills yet. Scan your first receipt to get started.' : 'Loading...'}</p>`;
-        $('tab2').innerHTML = `${issuesCard(issues)}${state.logs.length ? raceCard() + cards + spend : empty}
-            <div class="card"><h3>Mileage by tank (km per litre)</h3><div id="chartPick" class="seg" style="margin-top:8px" role="group" aria-label="Period"></div><svg id="effChart" role="img" aria-label="Mileage of each vehicle over time"></svg><p class="hint" id="joinedHint" hidden>Hollow point: covers more than one tank, because an odometer reading is missing.</p></div>
+        $('tab2').innerHTML = `${issuesCard(issues)}${state.logs.length ? insightCard() + raceCard() + cards + spend + pumpCard() : empty}
+            <div class="card"><h3>Mileage by tank (km per litre)</h3><div id="chartPick" class="seg" style="margin-top:8px" role="group" aria-label="Period"></div><svg id="effChart" role="img" aria-label="Mileage of each vehicle over time"></svg><div id="chartInfo"><p class="hint">Tap a point to see that refill.</p></div><p class="hint" id="joinedHint" hidden>Hollow point: covers more than one tank, because an odometer reading is missing.</p></div>
             <div class="card"><h3>All time</h3><div class="three"><div><b>${Math.round(allKm).toLocaleString('en-IN')}</b><span class="hint">km tracked</span></div><div><b>${Math.round(litres).toLocaleString('en-IN')}</b><span class="hint">litres</span></div><div><b>${rupees(total)}</b><span class="hint">spent</span></div></div></div>
             <div><span class="lab">Appearance</span><div id="themePick" class="seg" role="group" aria-label="Appearance"></div></div>
             <p class="hint" id="version">Version ${VERSION}</p>`;
@@ -924,11 +1003,12 @@
         from.setMonth(from.getMonth() - state.chartMonths);
         const lines = state.vehicles.map(car => ({
             car, color: lineColor(car),
-            points: mileage(car).filter(m => !state.chartMonths || dayOf(m.log) >= isoDay(from)).map(m => [+toDate(dayOf(m.log)), m.value, m.joined])
+            points: mileage(car).filter(m => !state.chartMonths || dayOf(m.log) >= isoDay(from)).map(m => [+toDate(dayOf(m.log)), m.value, m.joined, m.log])
         })).filter(l => l.points.length);
         const all = lines.flatMap(l => l.points);
         $('joinedHint').hidden = !all.some(p => p[2]);
-        if (!all.length) { svg.innerHTML = '<text x="0" y="24">No full tanks in this period.</text>'; return; }
+        if (!all.length) { svg.innerHTML = '<text x="0" y="24">No full tanks in this period.</text>'; svg.onclick = null; $('chartInfo').innerHTML = ''; return; }
+        $('chartInfo').innerHTML = '<p class="hint">Tap a point to see that refill.</p>';
 
         const t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(...all.map(p => p[0]));
         const low = Math.floor(Math.min(...all.map(p => p[1]))) - 0.5, high = Math.ceil(Math.max(...all.map(p => p[1]))) + 0.5;
@@ -952,7 +1032,19 @@
         });
         const label = t => shortDate(isoDay(new Date(t)));
         html += t1 === t0 ? `<text x="${x(t0)}" y="184" text-anchor="middle">${label(t0)}</text>` : `<text x="30" y="184">${label(t0)}</text><text x="${right}" y="184" text-anchor="end">${label(t1)}</text>`;
-        svg.innerHTML = html;
+        svg.innerHTML = html + '<circle id="chosen" r="10" fill="none" stroke="var(--ink)" stroke-width="2.500" visibility="hidden"/>';
+        svg.onclick = e => {
+            const box = svg.getBoundingClientRect(), far = p => Math.hypot(x(p[0]) - (e.clientX - box.left), y(p[1]) - (e.clientY - box.top));
+            const near = all.reduce((a, b) => far(b) < far(a) ? b : a);
+            if (far(near) > 40) return;
+            const [time, value, joined, log] = near, ring = $('chosen');
+            ring.setAttribute('cx', x(time));
+            ring.setAttribute('cy', y(value));
+            ring.setAttribute('visibility', 'visible');
+            const station = log.pump_location && !isCoords(log.pump_location) ? esc(log.pump_location) + ', ' : '';
+            $('chartInfo').innerHTML = `<div class="picked"><div>${carName(log.vehicle_name)}<p><b>${value.toFixed(1)} km/L</b> on ${showDate(dayOf(log))}</p><p class="hint">${station}${num(log.fuel_qty).toFixed(2)} L, ${rupees(num(log.refill_amount))}${joined ? '. Covers more than one tank' : ''}</p></div><button type="button">Edit</button></div>`;
+            $('chartInfo').querySelector('button').onclick = () => openEdit(log);
+        };
     }
 
     /* ---------- Market ---------- */

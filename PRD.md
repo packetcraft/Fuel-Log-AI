@@ -1,6 +1,6 @@
 # Product Requirement Document (PRD): Fuel Log AI
 
-**Version:** 3.2.0 (Fun Everywhere)  
+**Version:** 3.3.0 (Smarter Stats)  
 **Status:** Active  
 **Date:** 2026-06-07  
 **Author:** Product Management Team (AI)
@@ -225,7 +225,10 @@ The application's UI follows a **Neo-Brutalist** design philosophy: high-contras
 - **AppSheet Automation Hook:** `processAppSheetReceipt(rowId)` stub in `Code.gs`.
 - **Mission Report Resilience:** High-priority z-index layering for the HUD overlay.
 
-### 🏁 v3.2 – Fun Everywhere (Current)
+### 💡 v3.3 – Smarter Stats (Current)
+- What's new sentence, next-refill forecast, pump comparison, tappable chart points.
+
+### 🏁 v3.2 – Fun Everywhere
 - Odometer wheels, pump display, cars on a road, filling Save button, mileage gauges in Logs, 30-day car race. Stats is the first screen.
 
 ### 🎉 v3.1 – Playful Touches

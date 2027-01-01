@@ -1,4 +1,4 @@
-# ⚡ Fuel Log AI // Protocol v3.2
+# ⚡ Fuel Log AI // Protocol v3.3
 
 > **Status:** UPLINK_ACTIVE  
 > **Theme:** Neo-Brutalist // Cyber-Yellow  
@@ -8,13 +8,16 @@
 
 Fuel Log AI — Mobile Receipt Scanning & Analytics
 
-**Version:** 3.2.0 (Fun Everywhere)  
+**Version:** 3.3.0 (Smarter Stats)  
 **Engine:** Gemini 3.5 Flash-Lite
 
 An AI-powered vehicle expense tracker built on **Google Apps Script** + **Gemini**.
 This application uses AI to scan fuel receipts and provide location-aware market insights.
 
-### 🌟 New in v3.2.0
+### 🌟 New in v3.3.0
+- **Smarter Stats:** What's new in one sentence, a next-refill forecast for each car, the best pump for your money, and chart points you can tap.
+
+### v3.2.0
 - **Fun everywhere:** An odometer with rolling number wheels, a petrol pump display, cars on a road, a Save button that fills up, fuel gauges in Logs, and a 30-day race between your cars.
 - **Stats is the first screen**, with Scan receipt on top.
 
