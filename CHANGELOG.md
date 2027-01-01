@@ -10,11 +10,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 - The Save button fills like a tank: odometer, litres and price each add a third. An estimated odometer does not count until it is typed.
-- The vehicle hops when tapped, and the odometer digits roll to its reading.
+- The odometer is a row of number wheels that roll as you type or switch vehicle, on the Add, receipt check and edit screens. An estimate looks faded.
+- Litres, price and total look like a petrol pump display, and the total runs up when litres change.
+- The chosen vehicle drives in on a strip of road; the others are parked.
 - A fuel gauge beside each mileage in Logs. Half full is that vehicle's average; 25% better fills it.
 - A race in Stats comparing km driven by each vehicle in the last 30 days, estimated from odometer readings.
 
 ### Changed
+- **Stats is the first screen**, with the Scan receipt button on top, then the race and mileage, then spending. Tab order: Stats, Add, Logs, Market.
 - Gauges and the race move only when a screen is opened, and not at all when the phone asks for reduced motion.
 
 ---

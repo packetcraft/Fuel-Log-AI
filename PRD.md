@@ -226,7 +226,7 @@ The application's UI follows a **Neo-Brutalist** design philosophy: high-contras
 - **Mission Report Resilience:** High-priority z-index layering for the HUD overlay.
 
 ### 🏁 v3.2 – Fun Everywhere (Current)
-- Filling Save button, hopping cars with rolling odometer, mileage gauges in Logs, 30-day car race in Stats.
+- Odometer wheels, pump display, cars on a road, filling Save button, mileage gauges in Logs, 30-day car race. Stats is the first screen.
 
 ### 🎉 v3.1 – Playful Touches
 - Saved-refill car animation, scanning beam, best-tank and 10,000 km celebrations; location added to the note on every scan.

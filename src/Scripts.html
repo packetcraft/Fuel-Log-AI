@@ -6,7 +6,8 @@
     const state = {
         logs: [],
         vehicles: [],
-        tab: 0,
+        tab: 2,
+        loaded: false,      // true: the sheet has been read at least once
         car: '',
         full: true,
         fuel: 'petrol',
@@ -135,6 +136,38 @@
         });
     }
 
+    // Odometer: number wheels drawn over a text field. Shows the placeholder's number, faded, while the field is empty.
+    function makeOdometer(input) {
+        const box = document.createElement('div');
+        box.className = 'odo';
+        input.replaceWith(box);
+        box.append(input);
+        box.insertAdjacentHTML('beforeend', '<div class="wheels" aria-hidden="true"></div>');
+        // The typing cursor can't be seen on the wheels, so keep it at the end. A guess is replaced whole.
+        const place = () => box.classList.contains('guess') ? input.select() : input.setSelectionRange(input.value.length, input.value.length);
+        input.addEventListener('focus', () => { if (box.classList.contains('guess')) input.select(); });
+        input.addEventListener('click', place);
+        input.addEventListener('keydown', e => { if (['ArrowLeft', 'ArrowUp', 'Home'].includes(e.key)) e.preventDefault(); });
+        input.addEventListener('input', () => {
+            input.value = input.value.replace(/[^\d.]/g, '').replace(/(\..*)\./g, '$1');
+            paintOdometer(input);
+        });
+        paintOdometer(input);
+    }
+    function paintOdometer(input, guess) {
+        const wheels = input.nextElementSibling;
+        const text = input.value || input.placeholder.replace(/\D/g, '');
+        input.parentElement.classList.toggle('guess', guess ?? !input.value);
+        const count = Math.max(6, text.length);
+        if (wheels.children.length !== count) {
+            wheels.innerHTML = '<span><i></i></span>'.repeat(count);
+            wheels.querySelectorAll('i').forEach(i => { i.innerHTML = ['', 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, '.'].map(d => `<b>${d}</b>`).join(''); });
+            void wheels.offsetWidth; // so the first number rolls in too
+        }
+        const padded = text.padStart(count);
+        [...wheels.children].forEach((w, i) => { w.firstChild.style.setProperty('--at', ' 0123456789.'.indexOf(padded[i])); });
+    }
+
     /* ---------- Cars ---------- */
 
     const SHAPES = {
@@ -169,9 +202,11 @@
 
     // Buttons for up to 4 cars, a drop-down for more.
     function pickCar(el, current, onPick) {
+        el.classList.toggle('street', state.vehicles.length <= 4);
+        el.classList.toggle('many', state.vehicles.length > 2);
         if (state.vehicles.length <= 4) return pick(el, state.vehicles.map(carItem), current, car => {
             onPick(car);
-            el.querySelector('.on .car')?.classList.add('hop');
+            el.querySelector('.on')?.classList.add('arrive');
         });
         el.innerHTML = `<select aria-label="Vehicle">${state.vehicles.map(v => `<option ${v === current ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
         el.firstChild.onchange = e => onPick(state.vehicles[e.target.selectedIndex]);
@@ -347,9 +382,7 @@
         pickCar($('carPick'), state.car, car => {
             state.car = car;
             state.fuel = lastFuel(car);
-            const before = $('km-reading').value;
             renderAdd();
-            if (state.kmAuto) rollDigits(before, $('km-reading').value);
         });
         const add = document.createElement('button');
         add.type = 'button';
@@ -377,18 +410,22 @@
         button.classList.add('pour');
     }
 
-    // Rolls the odometer digits over the field. The field already holds the new value.
-    function rollDigits(before, after) {
-        $('kmRoll').innerHTML = '';
-        $('km-reading').classList.remove('rolling');
-        if (calm() || !after || before === after) return;
-        const old = before.padStart(after.length, '0').slice(-after.length);
-        $('kmRoll').innerHTML = [...after].map((digit, i) =>
-            `<span><i style="--from:${-num(old[i])}em;--to:${-num(digit)}em;animation-duration:${0.45 + i * 0.08}s">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].join('<br>')}</i></span>`).join('');
-        $('km-reading').classList.add('rolling');
-        $('kmRoll').lastChild.firstChild.onanimationend = stopRoll;
+    // Runs the total up like a petrol pump. The field already holds the final amount.
+    let totalRuns = 0;
+    function runTotal(before) {
+        const run = ++totalRuns, field = $('refill-total'), target = num(field.value), start = performance.now();
+        const moving = !calm() && target > 0 && target !== before;
+        field.classList.toggle('running', moving);
+        $('totalRun').textContent = moving ? before.toFixed(2) : '';
+        const tick = now => {
+            if (run !== totalRuns) return;
+            const part = Math.min(1, Math.max(0, (now - start) / 500));
+            $('totalRun').textContent = part < 1 ? (before + (target - before) * part).toFixed(2) : '';
+            if (part < 1) requestAnimationFrame(tick);
+            else field.classList.remove('running');
+        };
+        if (moving) requestAnimationFrame(tick);
     }
-    function stopRoll() { $('kmRoll').innerHTML = ''; $('km-reading').classList.remove('rolling'); }
 
     function lastFuel(car) { return String(logsOf(car).pop()?.fuel_type || 'petrol').toLowerCase(); }
 
@@ -396,7 +433,7 @@
         const el = $('km-reading');
         if (state.kmAuto) el.value = estimateKm(state.car, $('refill-date').value);
         const estimated = state.kmAuto && el.value !== '';
-        el.classList.toggle('est', estimated);
+        paintOdometer(el, estimated || !el.value);
         const last = logsOf(state.car).pop();
         $('kmHint').className = 'hint';
         $('kmHint').textContent = estimated ? 'Estimate, tap to fix' : last ? 'Last: ' + num(last.km_reading).toLocaleString('en-IN') : '';
@@ -408,10 +445,12 @@
         const price = num($('fuel-price').value);
         if (state.totalTyped) {
             const total = num($('refill-total').value);
+            runTotal(total);
             $('fuel-qty').value = total > 0 && price > 0 ? (total / price).toFixed(2) : '';
         } else {
-            const qty = num($('fuel-qty').value);
+            const qty = num($('fuel-qty').value), before = num($('refill-total').value);
             $('refill-total').value = qty > 0 && price > 0 ? (qty * price).toFixed(2) : '';
+            runTotal(before);
         }
         showSaveReady();
     }
@@ -633,7 +672,7 @@
             </dl><label for="rNotes" style="margin-top:6px">Note</label><textarea id="rNotes" rows="2">${esc(data.notes)}</textarea><p class="hint" id="rPlace"></p></div>
             <div class="card stack"><h3>Only you know this</h3>
                 <div id="rCar" class="seg cars" role="group" aria-label="Vehicle"></div>
-                <div><label for="rKm">Odometer (km)</label><input id="rKm" type="number" step="0.1" inputmode="decimal"><p class="hint" id="rHint"></p></div>
+                <div><label for="rKm">Odometer (km)</label><input id="rKm" type="text" inputmode="decimal" maxlength="8" autocomplete="off"><p class="hint" id="rHint"></p></div>
                 <div><span class="lab">Fill type</span><div id="rFull" class="seg" role="group" aria-label="Fill type"></div></div>
             </div>
             <button type="button" class="pri big" id="rSave">Save refill</button><button type="button" data-close>Cancel</button>`);
@@ -666,9 +705,11 @@
             pickCar($('rCar'), car, v => { car = v; showCar(); });
             const last = logsOf(car).pop(), guess = estimateKm(car, $('rDate').value);
             $('rKm').placeholder = guess ? 'About ' + guess : '';
-            hint(last ? `Last reading: ${num(last.km_reading).toLocaleString('en-IN')}` : '');
+            paintOdometer($('rKm'));
+            hint(last ? `${guess && !$('rKm').value ? 'Faded number is a guess. ' : ''}Last reading: ${num(last.km_reading).toLocaleString('en-IN')}` : '');
         };
         const showFull = () => pickFill($('rFull'), 'Full tank', full, v => { full = v; showFull(); });
+        makeOdometer($('rKm'));
         showCar();
         showFull();
         check();
@@ -751,7 +792,7 @@
         let fuel = String(log.fuel_type || 'petrol').toLowerCase();
         const field = (id, label, value, type = 'number') => `<div><label for="${id}">${label}</label><input id="${id}" type="${type}" ${type === 'number' ? 'step="0.01" inputmode="decimal"' : ''} value="${esc(value)}"></div>`;
         openSheet(`<h2>Edit refill</h2><div id="eCar" class="seg cars" role="group" aria-label="Vehicle"></div>
-            <div class="two"><div><label for="eDate">Date</label>${dateField('eDate', dayOf(log))}</div>${field('eKm', 'Odometer (km)', num(log.km_reading) || '')}</div>
+            <div class="two"><div><label for="eDate">Date</label>${dateField('eDate', dayOf(log))}</div><div><label for="eKm">Odometer (km)</label><input id="eKm" type="text" inputmode="decimal" maxlength="8" autocomplete="off" value="${num(log.km_reading) || ''}"></div></div>
             <div class="two">${field('eQty', 'Litres', num(log.fuel_qty))}${field('eTotal', 'Total ₹', num(log.refill_amount))}</div>
             <p class="hint" id="eHint"></p>
             <div id="eFull" class="seg" role="group" aria-label="Fill type"></div>
@@ -775,6 +816,7 @@
         draw();
         const noKm = num(log.km_reading) <= 0, guess = noKm && guessMissingKm(log);
         if (guess) $('eKm').placeholder = 'About ' + guess;
+        makeOdometer($('eKm'));
         $('eQty').oninput = $('eTotal').oninput = draw;
 
         $('eSave').onclick = () => {
@@ -859,11 +901,11 @@
 
         const litres = state.logs.reduce((s, l) => s + num(l.fuel_qty), 0), total = state.logs.reduce((s, l) => s + num(l.refill_amount), 0);
         const issues = findIssues();
-        $('tab2').innerHTML = `${issuesCard(issues)}<div class="card"><h3>Fuel spend, last 30 days</h3><div class="num">${rupees(now)}</div>
+        const spend = `<div class="card"><h3>Fuel spend, last 30 days</h3><div class="num">${rupees(now)}</div>
                 ${before ? `<p class="${now > before ? 'bad' : 'good'}"><b>${rupees(Math.abs(now - before))} ${now > before ? 'more' : 'less'}</b> than the 30 days before</p>` : ''}
-                ${months.map(m => `<div class="bar"><span>${m.name}</span><i style="width:${Math.max(2, m.sum / top * 100)}%"></i><span>${rupees(m.sum)}</span></div>`).join('')}</div>
-            ${raceCard()}
-            ${cards}
+                ${months.map(m => `<div class="bar"><span>${m.name}</span><i style="width:${Math.max(2, m.sum / top * 100)}%"></i><span>${rupees(m.sum)}</span></div>`).join('')}</div>`;
+        const empty = `<p class="card">${state.loaded ? 'No refills yet. Scan your first receipt to get started.' : 'Loading...'}</p>`;
+        $('tab2').innerHTML = `${issuesCard(issues)}${state.logs.length ? raceCard() + cards + spend : empty}
             <div class="card"><h3>Mileage by tank (km per litre)</h3><div id="chartPick" class="seg" style="margin-top:8px" role="group" aria-label="Period"></div><svg id="effChart" role="img" aria-label="Mileage of each vehicle over time"></svg><p class="hint" id="joinedHint" hidden>Hollow point: covers more than one tank, because an odometer reading is missing.</p></div>
             <div class="card"><h3>All time</h3><div class="three"><div><b>${Math.round(allKm).toLocaleString('en-IN')}</b><span class="hint">km tracked</span></div><div><b>${Math.round(litres).toLocaleString('en-IN')}</b><span class="hint">litres</span></div><div><b>${rupees(total)}</b><span class="hint">spent</span></div></div></div>
             <div><span class="lab">Appearance</span><div id="themePick" class="seg" role="group" aria-label="Appearance"></div></div>
@@ -961,6 +1003,8 @@
 
     /* ---------- App ---------- */
 
+    // Shown in the order of NAV; the numbers are the tab0..tab3 screens.
+    const NAV = [2, 0, 1, 3];
     const TABS = [
         ['Add', 'M12 5v14M5 12h14', renderAdd],
         ['Logs', 'M4 6h16M4 12h16M4 18h16', renderLogs],
@@ -968,18 +1012,23 @@
         ['Market', 'M7 5h10M7 9.500h10M7 5h3.500a4.500 4.500 0 0 1 0 9H7l7 6', openMarket]
     ];
 
+    // Gauges and the race move only when a screen is opened, not each time it is redrawn.
     let freshTimer;
-    function setTab(index) {
-        state.tab = index;
-        // Gauges and the race move only when a screen is opened, not each time it is redrawn.
+    function freshen() {
         $('app').classList.add('fresh');
         clearTimeout(freshTimer);
         freshTimer = setTimeout(() => $('app').classList.remove('fresh'), 1500);
-        $('nav').innerHTML = TABS.map(([name, path], i) => `<button type="button" class="${i === index ? 'on' : ''}" ${i === index ? 'aria-current="page"' : ''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}</button>`).join('');
-        [...$('nav').children].forEach((b, i) => { b.onclick = () => setTab(i); });
+    }
+
+    function setTab(index) {
+        state.tab = index;
+        freshen();
+        $('nav').innerHTML = NAV.map(i => { const [name, path] = TABS[i]; return `<button type="button" class="${i === index ? 'on' : ''}" ${i === index ? 'aria-current="page"' : ''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}</button>`; }).join('');
+        [...$('nav').children].forEach((b, i) => { b.onclick = () => setTab(NAV[i]); });
         TABS.forEach((t, i) => { $('tab' + i).hidden = i !== index; });
         $('saveBar').hidden = index !== 0;
-        $('scanTop').hidden = index === 0;
+        $('scanBtn').hidden = index === 1 || index === 3;
+        $('scanTop').hidden = !$('scanBtn').hidden;
         document.querySelector('main').scrollTop = 0;
         TABS[index][2]();
     }
@@ -990,6 +1039,8 @@
         try {
             const res = await server('getFuelData');
             state.logs = res.data;
+            state.loaded = true;
+            if (!quiet) freshen();
             state.vehicles = res.vehicles.length ? res.vehicles : ['My Car'];
             if (!state.vehicles.includes(state.car)) {
                 state.car = state.vehicles[0];
@@ -1026,7 +1077,8 @@
 
         bindDate($('refill-date'));
         $('tab0').onsubmit = submitForm;
-        $('km-reading').onfocus = () => { stopRoll(); if (state.kmAuto) $('km-reading').select(); };
+        makeOdometer($('km-reading'));
+        $('refill-total').onfocus = () => runTotal(num($('refill-total').value));
         $('km-reading').oninput = () => { state.kmAuto = false; fillOdometer(); };
         $('km-reading').onblur = () => { if (!$('km-reading').value) { state.kmAuto = true; fillOdometer(); } };
         $('fuel-qty').oninput = () => { state.totalTyped = false; calculateTotal(); };
@@ -1044,7 +1096,7 @@
         window.addEventListener('resize', drawChart);
 
         resetForm();
-        setTab(0);
+        setTab(2);
         syncData();
     });
 </script>

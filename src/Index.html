@@ -17,18 +17,18 @@
         </header>
 
         <main>
-            <form id="tab0" novalidate>
-                <button type="button" id="scanBtn" class="pri">
-                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8h8M8 12h8M8 16h4" /></svg>
-                    <span><b>Scan receipt</b>Fills in litres, price, date and station</span>
-                </button>
+            <button type="button" id="scanBtn" class="pri">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8h8M8 12h8M8 16h4" /></svg>
+                <span><b>Scan receipt</b>Fills in litres, price, date and station</span>
+            </button>
 
+            <form id="tab0" novalidate hidden>
                 <div id="carPick" class="seg cars" role="group" aria-label="Vehicle"></div>
 
                 <div class="two">
                     <div>
                         <label for="km-reading">Odometer (km)</label>
-                        <div class="roll"><input type="number" id="km-reading" step="0.1" inputmode="decimal" /><div id="kmRoll" aria-hidden="true"></div></div>
+                        <input type="text" id="km-reading" inputmode="decimal" maxlength="8" autocomplete="off" />
                         <p class="hint" id="kmHint"></p>
                     </div>
                     <div>
@@ -37,7 +37,7 @@
                     </div>
                 </div>
 
-                <div class="trio">
+                <div class="trio pump">
                     <div>
                         <label for="fuel-qty">Litres</label>
                         <input type="number" id="fuel-qty" step="0.01" inputmode="decimal" placeholder="0.00" />
@@ -47,19 +47,19 @@
                         <input type="number" id="fuel-price" step="0.01" inputmode="decimal" />
                     </div>
                     <div>
+                        <label for="refill-total">Total ₹</label>
+                        <div class="total"><input type="number" id="refill-total" step="0.01" inputmode="decimal" placeholder="0.00" /><span id="totalRun" aria-hidden="true"></span></div>
+                    </div>
+                </div>
+
+                <div class="two">
+                    <div>
                         <label for="fuelPick">Fuel</label>
                         <select id="fuelPick">
                             <option value="petrol">Petrol</option>
                             <option value="diesel">Diesel</option>
                             <option value="cng">CNG</option>
                         </select>
-                    </div>
-                </div>
-
-                <div class="two">
-                    <div>
-                        <label for="refill-total">Total ₹</label>
-                        <input type="number" id="refill-total" step="0.01" inputmode="decimal" placeholder="0.00" />
                     </div>
                     <div>
                         <label for="refill-date">Date</label>

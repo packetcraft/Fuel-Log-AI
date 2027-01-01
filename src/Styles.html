@@ -1,5 +1,5 @@
 <style>
-    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&display=swap");
+    @import url("https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&family=Share+Tech+Mono&display=swap");
 
     :root {
         color-scheme: light;
@@ -56,7 +56,7 @@
     .pri:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--shadow); }
     .big { width: 100%; min-height: 54px; font-size: 18px; }
     .link { min-height: 32px; margin: -6px 0 0; padding: 4px 0 4px 12px; border: 0; background: none; font-size: 14px; text-decoration: underline; }
-    #scanBtn { display: flex; align-items: center; gap: 16px; min-height: 76px; padding: 10px 18px; text-align: left; font-weight: 500; font-size: 14px; }
+    #scanBtn { display: flex; width: 100%; margin-bottom: 14px; align-items: center; gap: 16px; min-height: 76px; padding: 10px 18px; text-align: left; font-weight: 500; font-size: 14px; }
     #scanBtn b { display: block; font-size: 23px; font-weight: 900; line-height: 1.15; letter-spacing: -0.03em; }
     #scanBtn .ic { width: 42px; height: 42px; }
     #scanTop { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 14px; }
@@ -68,9 +68,32 @@
     input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
     input::-webkit-inner-spin-button { display: none; }
     select { padding: 0 6px 0 10px; }
-    #refill-total { background: var(--yellow); color: var(--black); font-size: 20px; font-weight: 900; }
-    #refill-total::placeholder { color: #5f5300; }
-    input.est { border-style: dashed; color: var(--dim); }
+
+    /* Litres, price and total as a petrol pump display */
+    .pump { grid-template-columns: 1fr 1fr 1.35fr; gap: 8px; padding: 8px 10px 10px; border: 2px solid var(--line); border-radius: 10px; background: #1a1a1a; box-shadow: 3px 3px 0 var(--shadow); }
+    .pump label { color: #c4c4c4; font-size: 13px; }
+    .pump input, #totalRun { padding: 0 8px; font: 400 24px/1 "Share Tech Mono", ui-monospace, monospace; text-align: right; color: var(--yellow); text-shadow: 0 0 9px rgba(255, 222, 3, 0.45); }
+    .pump input { border-color: #5a5a5a; background: #000; }
+    .pump input::placeholder { color: #857400; text-shadow: none; }
+    .total { position: relative; }
+    .total input { border-color: var(--yellow); }
+    #totalRun { position: absolute; inset: 2px; display: flex; align-items: center; justify-content: flex-end; pointer-events: none; }
+    .running { color: transparent !important; text-shadow: none !important; }
+
+    /* Odometer: black number wheels, the last one yellow. The real field lies on top, unseen, to take taps and typing. */
+    .odo { position: relative; height: 46px; border: 2px solid var(--line); border-radius: 8px; background: #1a1a1a; overflow: hidden; }
+    .odo:focus-within { outline: 3px solid #2563eb; outline-offset: 2px; }
+    .odo input { position: absolute; inset: 0; z-index: 1; height: 100%; border: 0; outline: 0; background: none; color: transparent; caret-color: transparent; }
+    .odo input::placeholder { color: transparent; }
+    .odo input::selection { color: transparent; background: transparent; }
+    .wheels { display: flex; gap: 2px; height: 100%; padding: 4px; }
+    .wheels span { position: relative; flex: 1; height: 34px; overflow: hidden; border-radius: 3px; background: #333; color: #fff; }
+    .wheels span:last-child { background: var(--yellow); color: #1a1a1a; }
+    .wheels span::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, 0.55), transparent 35% 65%, rgba(0, 0, 0, 0.55)); }
+    .wheels i { display: block; transform: translateY(calc(var(--at, 0) * -34px)); transition: transform 0.6s cubic-bezier(0.3, 1.25, 0.5, 1); }
+    .wheels b { display: block; height: 34px; font: 900 21px/34px "Inter", system-ui, sans-serif; text-align: center; }
+    .guess .wheels { opacity: 0.5; }
+
     .hint { margin-top: 4px; font-size: 13px; color: var(--dim); }
     .bad, .hint.bad { color: var(--bad); }
     .good { color: var(--good); }
@@ -117,15 +140,22 @@
     #saveBtn:active { transform: translate(2px, 2px); }
     @keyframes ready { 40% { transform: scale(1.12) rotate(-2deg); } 75% { transform: scale(0.98) rotate(1deg); } }
 
-    /* Odometer digits roll when another car is tapped */
-    .roll { position: relative; }
-    .rolling { color: transparent !important; }
-    #kmRoll { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 14px; font-size: 17px; font-weight: 700; line-height: 1; color: var(--dim); pointer-events: none; }
-    #kmRoll span { height: 1em; overflow: hidden; }
-    #kmRoll i { display: block; font-style: normal; animation: roll 0.5s cubic-bezier(0.3, 0.8, 0.4, 1) both; }
-    @keyframes roll { from { transform: translateY(var(--from)); } to { transform: translateY(var(--to)); } }
-    .hop { animation: hop 0.5s ease-out; }
-    @keyframes hop { 35% { transform: translateY(-9px) rotate(-8deg); } 65% { transform: none; } 82% { transform: translateY(-3px); } }
+    /* Vehicles stand on a street: the chosen one is on the road, the rest are parked */
+    .street button { position: relative; display: flex; align-items: flex-end; justify-content: center; min-height: 56px; padding: 4px 6px 9px; overflow: hidden; }
+    .street button::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: var(--line); opacity: 0.3; }
+    .street .on::after { opacity: 1; background: linear-gradient(90deg, var(--yellow) 50%, transparent 0) 0 60% / 24px 3px repeat-x, #1a1a1a; }
+    .street .nm { position: relative; z-index: 1; align-items: flex-end; }
+    .street .nm > span { padding-bottom: 7px; }
+    .street .car { width: 52px; height: 26px; }
+    .street button:not(.on) .car { opacity: 0.6; }
+    .street .add { align-items: center; padding: 0; }
+    .street .add::after { content: none; }
+    .many .nm { flex-direction: column; align-items: center; gap: 0; }
+    .many .nm > span { order: -1; max-width: 100%; padding: 0; }
+    .arrive .car { animation: arrive 0.8s cubic-bezier(0.2, 0.7, 0.3, 1); }
+    .arrive::after { animation: passing 0.8s cubic-bezier(0.2, 0.7, 0.3, 1); }
+    @keyframes arrive { from { transform: translateX(-150px); } 80% { transform: translateX(5px); } }
+    @keyframes passing { from { background-position: 96px 60%, 0 0; } }
 
     .nm { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
     .nm > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -224,5 +254,5 @@
     #toast { position: fixed; inset: auto auto 150px 50%; transform: translateX(-50%); width: min(400px, 92%); min-height: 48px; margin: 0; padding: 6px 8px 6px 14px; border: 2px solid var(--yellow); border-radius: 8px; background: var(--black); color: #fff; font-weight: 700; }
     #toast > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 32px; }
     #toast button { background: var(--yellow); color: var(--black); }
-    @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } .tanks *, .road *, .cheer, #saveBtn *, .hop, .gauge u, .track *, .track div { animation: none !important; } .scanning i { animation-duration: 6s; } #saveBtn i { transition: none; } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } .tanks *, .tanks i::before, #saveBtn i::before, .road *, .cheer, #saveBtn *, .arrive *, .arrive::after, .gauge u, .track *, .track div { animation: none !important; } .scanning i { animation-duration: 6s; } #saveBtn i, .wheels i { transition: none; } }
 </style>
