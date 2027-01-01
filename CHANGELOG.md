@@ -6,6 +6,19 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [3.2.0] – 2027-01-01 · not yet deployed
+
+### Added
+- The Save button fills like a tank: odometer, litres and price each add a third. An estimated odometer does not count until it is typed.
+- The vehicle hops when tapped, and the odometer digits roll to its reading.
+- A fuel gauge beside each mileage in Logs. Half full is that vehicle's average; 25% better fills it.
+- A race in Stats comparing km driven by each vehicle in the last 30 days, estimated from odometer readings.
+
+### Changed
+- Gauges and the race move only when a screen is opened, and not at all when the phone asks for reduced motion.
+
+---
+
 ## [3.1.0] – 2027-01-01 · GAS @172
 
 ### Added

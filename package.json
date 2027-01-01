@@ -1,6 +1,6 @@
 {
   "name": "fuel-log-ai",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "AI-powered fuel receipt scanner and expense tracker built on Google Apps Script.",
   "main": "index.js",
   "scripts": {

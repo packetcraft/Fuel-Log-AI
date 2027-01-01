@@ -99,13 +99,33 @@
     .tanks .on span { transform: translateY(var(--float)); }
     .tanks i { position: absolute; inset: 0; background: var(--yellow); opacity: 0.22; transform: translateY(var(--level)); }
     .tanks .on i { opacity: 1; }
-    .tanks i::before { content: ""; position: absolute; left: -40px; right: 0; bottom: calc(100% - 1px); height: 6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6'%3E%3Cpath d='M0 6V3.500Q10-0.500 20 3.500T40 3.500V6z' fill='%23ffde03'/%3E%3C/svg%3E") 0 0 / 40px 6px repeat-x; clip-path: inset(1px 0 0 0); }
+    .tanks i::before, #saveBtn i::before { content: ""; position: absolute; left: -40px; right: 0; bottom: calc(100% - 1px); height: 6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6'%3E%3Cpath d='M0 6V3.500Q10-0.500 20 3.500T40 3.500V6z' fill='%23ffde03'/%3E%3C/svg%3E") 0 0 / 40px 6px repeat-x; clip-path: inset(1px 0 0 0); }
     .tanks .pour i { animation: pour 0.9s cubic-bezier(0.3, 0.7, 0.3, 1); }
-    .tanks .pour i::before { animation: slosh 0.6s linear 5; }
+    .tanks .pour i::before, #saveBtn.pour i::before { animation: slosh 0.6s linear 5; }
     .tanks .pour span { animation: bob 0.9s ease-out; }
     @keyframes pour { 0% { transform: translateY(115%); } 55% { transform: translateY(calc(var(--level) - 12%)); } 78% { transform: translateY(calc(var(--level) + 5%)); } 100% { transform: translateY(var(--level)); } }
     @keyframes slosh { to { transform: translateX(40px); } }
     @keyframes bob { 0% { color: #fff; transform: none; } 25% { color: #1a1a1a; } 50% { transform: translateY(calc(var(--float) - 4px)) rotate(-4deg); } 78% { transform: translateY(calc(var(--float) + 1px)) rotate(2deg); } 100% { transform: translateY(var(--float)); } }
+
+    /* Save is a tank too: it fills as the form is completed. Always light inside, so the black label stays readable. */
+    #saveBtn { position: relative; overflow: hidden; background: #fff; color: #1a1a1a; font-weight: 900; }
+    :root[data-theme="dark"] #saveBtn { background: #a8a8a8; }
+    #saveBtn i { position: absolute; inset: 0; background: var(--yellow); transform: translateY(var(--level, 100%)); transition: transform 0.7s cubic-bezier(0.3, 1.4, 0.5, 1); }
+    #saveBtn span { position: relative; }
+    #saveBtn.ready { box-shadow: 3px 3px 0 var(--shadow); }
+    #saveBtn.ready span { display: inline-block; animation: ready 0.5s ease-out 0.3s; }
+    #saveBtn:active { transform: translate(2px, 2px); }
+    @keyframes ready { 40% { transform: scale(1.12) rotate(-2deg); } 75% { transform: scale(0.98) rotate(1deg); } }
+
+    /* Odometer digits roll when another car is tapped */
+    .roll { position: relative; }
+    .rolling { color: transparent !important; }
+    #kmRoll { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 14px; font-size: 17px; font-weight: 700; line-height: 1; color: var(--dim); pointer-events: none; }
+    #kmRoll span { height: 1em; overflow: hidden; }
+    #kmRoll i { display: block; font-style: normal; animation: roll 0.5s cubic-bezier(0.3, 0.8, 0.4, 1) both; }
+    @keyframes roll { from { transform: translateY(var(--from)); } to { transform: translateY(var(--to)); } }
+    .hop { animation: hop 0.5s ease-out; }
+    @keyframes hop { 35% { transform: translateY(-9px) rotate(-8deg); } 65% { transform: none; } 82% { transform: translateY(-3px); } }
 
     .nm { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
     .nm > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -137,7 +157,24 @@
     .log small { display: block; font-size: 14px; font-weight: 500; color: var(--dim); overflow-wrap: anywhere; }
     .log .r { text-align: right; }
 
+    .gauge { position: relative; display: inline-block; width: 13px; height: 20px; margin-right: 6px; vertical-align: -4px; overflow: hidden; border: 2px solid var(--line); border-radius: 4px; background: #1a1a1a; }
+    .gauge u { position: absolute; left: 0; right: 0; bottom: 0; background: var(--yellow); transform-origin: bottom; }
+    .fresh .gauge u { animation: rise 0.7s cubic-bezier(0.3, 1.4, 0.5, 1); }
+    @keyframes rise { from { transform: scaleY(0); } }
+    .key { margin: -4px 0 -6px; }
+
     /* Stats */
+    .lane { display: grid; grid-template-columns: 1fr 74px; gap: 10px; align-items: end; margin-top: 10px; }
+    .lane span { text-align: right; line-height: 1.2; }
+    .lane b { font-weight: 900; }
+    .lane small { display: block; font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .track { height: 34px; padding-right: 54px; border-bottom: 3px solid var(--line); background: repeating-conic-gradient(#1a1a1a 0 25%, #fff 0 50%) right bottom / 8px 8px no-repeat; background-size: 8px 8px; background-repeat: repeat-y; }
+    .track div { position: relative; left: calc(var(--at) * 100%); width: 54px; height: 31px; display: flex; align-items: flex-end; }
+    .track .car { width: 54px; height: 27px; }
+    .fresh .track div { animation: race 1.3s cubic-bezier(0.3, 0.6, 0.3, 1); }
+    .fresh .track .car { animation: bump 0.25s ease-in-out 5; }
+    @keyframes race { from { left: 0; } }
+    #race p { margin-top: 8px; }
     .issue { display: grid; gap: 8px; padding-top: 10px; border-top: 2px solid var(--line); }
     .issue .nm { justify-content: flex-start; font-weight: 900; }
     .issue button { font-size: 15px; }
@@ -187,5 +224,5 @@
     #toast { position: fixed; inset: auto auto 150px 50%; transform: translateX(-50%); width: min(400px, 92%); min-height: 48px; margin: 0; padding: 6px 8px 6px 14px; border: 2px solid var(--yellow); border-radius: 8px; background: var(--black); color: #fff; font-weight: 700; }
     #toast > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 32px; }
     #toast button { background: var(--yellow); color: var(--black); }
-    @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } .tanks *, .road *, .cheer { animation: none !important; } .scanning i { animation-duration: 6s; } }
+    @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } .tanks *, .road *, .cheer, #saveBtn *, .hop, .gauge u, .track *, .track div { animation: none !important; } .scanning i { animation-duration: 6s; } #saveBtn i { transition: none; } }
 </style>

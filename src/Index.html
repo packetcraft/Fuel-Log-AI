@@ -28,7 +28,7 @@
                 <div class="two">
                     <div>
                         <label for="km-reading">Odometer (km)</label>
-                        <input type="number" id="km-reading" step="0.1" inputmode="decimal" />
+                        <div class="roll"><input type="number" id="km-reading" step="0.1" inputmode="decimal" /><div id="kmRoll" aria-hidden="true"></div></div>
                         <p class="hint" id="kmHint"></p>
                     </div>
                     <div>
@@ -86,7 +86,7 @@
             <section id="tab3" hidden></section>
         </main>
 
-        <div id="saveBar"><button type="submit" form="tab0" id="saveBtn" class="big">Save refill</button></div>
+        <div id="saveBar"><button type="submit" form="tab0" id="saveBtn" class="big"><i></i><span>Save refill</span></button></div>
         <nav id="nav" aria-label="Screens"></nav>
     </div>
 
