@@ -1,4 +1,4 @@
-# ⚡ Fuel Log AI // Protocol v3.0
+# ⚡ Fuel Log AI // Protocol v3.1
 
 > **Status:** UPLINK_ACTIVE  
 > **Theme:** Neo-Brutalist // Cyber-Yellow  
@@ -8,13 +8,17 @@
 
 Fuel Log AI — Mobile Receipt Scanning & Analytics
 
-**Version:** 3.0.0 (Redesign)  
+**Version:** 3.1.0 (Playful Touches)  
 **Engine:** Gemini 3.5 Flash-Lite
 
 An AI-powered vehicle expense tracker built on **Google Apps Script** + **Gemini**.
 This application uses AI to scan fuel receipts and provide location-aware market insights.
 
-### 🌟 New in v3.0.0
+### 🌟 New in v3.1.0
+- **Playful touches:** Your car drives in when a refill is saved, a beam sweeps over the receipt while it is read, and best tanks and every 10,000 km get a cheer.
+- **Receipt check:** Same Full / Partial tanks as the Add screen, a full-size note, and your location added to it.
+
+### v3.0.0
 - **Check your receipt:** After a scan, review what was read, see warnings for mismatched totals or receipts already saved, then add the odometer and fill type.
 - **Edit and delete:** Tap any entry in Logs. Both can be undone.
 - **Odometer checks:** Estimates are marked, and readings that don't fit the vehicle ask for confirmation.
@@ -71,7 +75,7 @@ This application uses AI to scan fuel receipts and provide location-aware market
 | :--- | :--- |
 | 📷 **Scan Receipt** | Main button on Add, and in the top bar of other screens; take a photo or choose from the gallery, then check the result before saving |
 | 🤖 **AI Receipt Decoding** | Gemini 3.5 Flash-Lite extracts Qty, Price, Vendor, City & Area from receipt images |
-| 📍 **GPS in Notes** | Coordinates are added to the note when the scanned receipt is from today |
+| 📍 **GPS in Notes** | Coordinates are added to the note after a scan; for an older receipt they are marked "Scanned at" |
 | 🗜️ **Image Compression** | Client-side resize to max 1200px + 0.7 JPEG quality before API call |
 | ✅ **Saved Summary** | Shows the km per litre for the tank and how it compares with the vehicle's average |
 | ✏️ **Edit & Delete** | Tap a log entry to change or remove it, with Undo |

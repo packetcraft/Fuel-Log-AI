@@ -78,7 +78,7 @@
 
                 <div id="noteRow" hidden>
                     <label for="notes">Note</label>
-                    <input type="text" id="notes" />
+                    <textarea id="notes" rows="2"></textarea>
                 </div>
             </form>
             <section id="tab1" hidden></section>
@@ -91,7 +91,7 @@
     </div>
 
     <dialog id="sheet" aria-label="Details"><div id="sheetBody"></div></dialog>
-    <dialog id="busy" aria-label="Please wait"><div class="spin"></div><p id="busyText"></p></dialog>
+    <dialog id="busy" aria-label="Please wait"><div id="busyArt"></div><p id="busyText"></p></dialog>
     <div id="toast" role="status" popover="manual"></div>
     <?!= include('Scripts'); ?>
 </body>

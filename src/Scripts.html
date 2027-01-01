@@ -84,11 +84,13 @@
     }
     function hideToast() { if ($('toast').matches(':popover-open')) $('toast').hidePopover(); }
 
-    function busy(text) {
+    // photo: shown with a scanning beam moving over it.
+    function busy(text, photo) {
         $('busyText').textContent = text;
+        $('busyArt').innerHTML = photo ? `<div class="scanning"><img src="${photo}" alt="Your receipt"><i></i></div>` : '<div class="spin"></div>';
         if (!$('busy').open) $('busy').showModal();
     }
-    const idle = () => $('busy').close();
+    function idle() { $('busy').close(); $('busyArt').innerHTML = ''; }
 
     function openSheet(html) {
         $('sheetBody').innerHTML = html;
@@ -342,14 +344,55 @@
         if (mine) {
             const diff = usual ? (mine.value - usual) / usual * 100 : 0;
             const words = Math.abs(diff) <= 2 ? 'Same as your average' : `${Math.abs(diff).toFixed(0)}% ${diff > 0 ? 'better' : 'worse'} than your average`;
-            result = `<div class="num">${mine.value.toFixed(1)} <small>km per litre</small></div>` +
+            result = `<div class="num"><span id="kmpl">${mine.value.toFixed(1)}</span> <small>km per litre</small></div>` +
                 (usual ? `<p class="${diff > 2 ? 'good' : diff < -2 ? 'bad' : ''}"><b>${words}</b> of ${usual.toFixed(1)}</p>` : '');
         }
+        const cheers = celebrations(entry, all, mine);
         openSheet(`<h2>Refill saved</h2>
+            <div class="road"><div class="drive"><u></u><u></u><u></u>${carIcon(entry.vehicle_name)}</div></div>
+            ${cheers.map(c => `<p class="cheer">${esc(c)}</p>`).join('')}
             <div class="card stack"><div class="row"><h3>${carName(entry.vehicle_name)}</h3><span>${rupees(entry.refill_amount)}, ${num(entry.fuel_qty).toFixed(2)} L</span></div><div>${result}</div></div>
             <button type="button" class="pri big" data-close>Done</button>
             <button type="button" id="seeLogs">See it in Logs</button>`);
         $('seeLogs').onclick = () => { closeSheet(); setTab(1); };
+        if (mine) countUp($('kmpl'), mine.value);
+        if (cheers.length) confetti(carLook(entry.vehicle_name).paint);
+    }
+
+    // Rare moments worth a cheer: a car's best tank, or passing a round 10,000 km.
+    function celebrations(entry, all, mine) {
+        const car = entry.vehicle_name, cheers = [];
+        const before = all.filter(m => m !== mine).map(m => m.value);
+        if (mine && mine === all[all.length - 1] && before.length >= 3 && mine.value > Math.max(...before) && !odometerWarning(entry, entry)) cheers.push(`Best tank yet for ${car}!`);
+        const last = Math.max(0, ...logsOf(car).filter(l => l !== entry).map(l => num(l.km_reading)));
+        const mark = Math.floor(num(entry.km_reading) / 10000) * 10000;
+        if (last > 0 && last < mark && !odometerWarning(entry, entry)) cheers.push(`${car} just passed ${mark.toLocaleString('en-IN')} km!`);
+        return cheers;
+    }
+
+    const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Runs up to the value like a fuel pump display.
+    function countUp(el, value) {
+        if (calm()) return;
+        const start = performance.now(), length = 1100;
+        const tick = now => {
+            const part = Math.min(1, Math.max(0, (now - start) / length));
+            el.textContent = (value * (1 - (1 - part) ** 3)).toFixed(1);
+            if (part < 1 && el.isConnected) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+    }
+
+    function confetti(paint) {
+        if (calm()) return;
+        const box = document.createElement('div');
+        box.className = 'confetti';
+        const colors = ['#ffde03', paint, '#1a1a1a', '#ffffff'];
+        box.innerHTML = Array.from({ length: 36 }, (_, i) =>
+            `<i style="left:${Math.random() * 100}%;background:${colors[i % 4]};--x:${Math.round(Math.random() * 120 - 60)}px;--r:${Math.round(Math.random() * 720)}deg;animation-delay:${(0.5 + Math.random() * 0.6).toFixed(2)}s"></i>`).join('');
+        $('sheetBody').append(box);
+        setTimeout(() => box.remove(), 4000);
     }
 
     function openNewCar() {
@@ -384,6 +427,11 @@
         navigator.geolocation.getCurrentPosition(p => onFound(p.coords), onFail, options);
     }
 
+    // Precise position first; indoors that often times out, so fall back to an approximate one.
+    function findPlace(onFound, onFail) {
+        locate(onFound, () => locate(onFound, onFail, { timeout: 8000, maximumAge: 300000 }), { timeout: 6000, maximumAge: 60000, enableHighAccuracy: true });
+    }
+
     /* ---------- Receipt scan ---------- */
 
     function openScan() {
@@ -400,7 +448,7 @@
         $('useGallery').onclick = choose(false);
     }
 
-    // Shrinks the photo and returns it as base64 JPEG.
+    // Shrinks the photo and returns it as a JPEG data URL.
     function shrinkPhoto(file) {
         return new Promise((resolve, reject) => {
             const url = URL.createObjectURL(file);
@@ -412,7 +460,7 @@
                 canvas.height = Math.round(img.height * scale);
                 canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
                 URL.revokeObjectURL(url);
-                resolve(canvas.toDataURL('image/jpeg', 0.7).split(',')[1]);
+                resolve(canvas.toDataURL('image/jpeg', 0.7));
             };
             img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("This photo can't be opened. Try a JPEG or PNG.")); };
             img.src = url;
@@ -422,9 +470,11 @@
     async function scanFile(e) {
         const file = e.target.files[0];
         if (!file) return;
-        busy('Reading receipt...');
+        busy('Opening photo...');
         try {
-            const res = await server('processReceiptWithAI', await shrinkPhoto(file));
+            const photo = await shrinkPhoto(file);
+            busy('Reading receipt...', photo);
+            const res = await server('processReceiptWithAI', photo.split(',')[1]);
             idle();
             openReceipt(res.data);
         } catch (err) {
@@ -434,7 +484,7 @@
     }
 
     function openReceipt(data) {
-        let car = state.car, full = null, confirmed = '';
+        let car = state.car, full = true, confirmed = '';
         const date = /^\d{4}-\d{2}-\d{2}$/.test(data.refill_date || '') ? data.refill_date : '';
         const fuel = String(data.fuel_type || lastFuel(car)).toLowerCase();
         const field = (id, label, value) => `<div><dt><label for="${id}">${label}</label></dt><dd><input id="${id}" type="number" step="0.01" inputmode="decimal" value="${value > 0 ? value : ''}"></dd></div>`;
@@ -443,12 +493,11 @@
                 <div><dt><label for="rStation">Station</label></dt><dd><input id="rStation" type="text" value="${esc(data.vendor)}"></dd></div>
                 <div><dt><label for="rDate">Date</label></dt><dd>${dateField('rDate', date)}</dd></div>
                 ${field('rQty', 'Litres', num(data.fuel_qty))}${field('rPrice', 'Price per litre', num(data.fuel_price))}${field('rTotal', 'Total ₹', num(data.refill_amount))}
-                <div><dt><label for="rNotes">Note</label></dt><dd><input id="rNotes" type="text" value="${esc(data.notes)}"></dd></div>
-            </dl></div>
+            </dl><label for="rNotes" style="margin-top:6px">Note</label><textarea id="rNotes" rows="2">${esc(data.notes)}</textarea><p class="hint" id="rPlace"></p></div>
             <div class="card stack"><h3>Only you know this</h3>
                 <div id="rCar" class="seg cars" role="group" aria-label="Vehicle"></div>
                 <div><label for="rKm">Odometer (km)</label><input id="rKm" type="number" step="0.1" inputmode="decimal"><p class="hint" id="rHint"></p></div>
-                <div><span class="lab">Did you fill the tank?</span><div id="rFull" class="seg" role="group" aria-label="Fill type"></div></div>
+                <div><span class="lab">Fill type</span><div id="rFull" class="seg" role="group" aria-label="Fill type"></div></div>
             </div>
             <button type="button" class="pri big" id="rSave">Save refill</button><button type="button" data-close>Cancel</button>`);
 
@@ -487,7 +536,7 @@
 
         $('rSave').onclick = () => {
             const entry = read();
-            const gap = missing(entry) || (full === null ? 'Choose full tank or partial.' : '');
+            const gap = missing(entry);
             if (gap) { hint(gap, true); if (!entry.km_reading) $('rKm').focus(); else $('rHint').scrollIntoView({ block: 'center' }); return; }
             const warning = odometerWarning(entry);
             if (warning && warning !== confirmed) {
@@ -499,13 +548,14 @@
             saveNew(entry);
         };
 
-        // The phone's position only describes the station if the fill was today.
-        if (date === today()) {
-            locate(c => {
-                const note = $('rNotes');
-                if (note) note.value = [note.value, `GPS: ${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`].filter(Boolean).join(' | ');
-            }, () => {}, { timeout: 4000, enableHighAccuracy: true });
-        }
+        // An older receipt is probably being scanned somewhere else, so say what the position means.
+        const note = $('rNotes'), place = $('rPlace');
+        place.textContent = 'Adding your location...';
+        findPlace(c => {
+            const gps = `${date === today() ? 'GPS' : 'Scanned at GPS'}: ${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`;
+            note.value = [note.value.trim(), gps].filter(Boolean).join(' | ');
+            place.textContent = '';
+        }, () => { place.textContent = 'Location not added. Check that location is allowed for this page.'; });
     }
 
     /* ---------- Logs ---------- */
@@ -558,7 +608,7 @@
             <p class="hint" id="eHint"></p>
             <div id="eFull" class="seg" role="group" aria-label="Fill type"></div>
             <div id="eFuel" class="seg" role="group" aria-label="Fuel"></div>
-            ${field('eStation', 'Station', log.pump_location, 'text')}${field('eNotes', 'Note', log.notes, 'text')}
+            ${field('eStation', 'Station', log.pump_location, 'text')}<div><label for="eNotes">Note</label><textarea id="eNotes" rows="2">${esc(log.notes)}</textarea></div>
             <button type="button" class="pri big" id="eSave">Save changes</button>
             <div class="two"><button type="button" data-close>Cancel</button><button type="button" id="eDelete" class="bad">Delete</button></div>`);
         const draw = () => {

@@ -6,6 +6,21 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [3.1.0] – 2027-01-01 · not yet deployed
+
+### Added
+- The vehicle drives in on the "Refill saved" screen and the mileage counts up.
+- A beam sweeps over the receipt photo while it is read.
+- A cheer with confetti for a vehicle's best tank (after at least three earlier ones) and for each 10,000 km passed.
+
+### Changed
+- Receipt check starts on Full Tank, like the Add screen.
+- Location is added to the note after every scan. For a receipt not from today it is marked "Scanned at GPS", since the phone may no longer be at the station. Falls back to an approximate position, and says so when none is available.
+- Notes are multi-line, so long ones can be read in full.
+- Animations are off when the phone asks for reduced motion.
+
+---
+
 ## [3.0.0] – 2027-01-01 · GAS @171
 
 ### Added

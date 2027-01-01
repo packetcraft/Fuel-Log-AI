@@ -1,6 +1,6 @@
 # Product Requirement Document (PRD): Fuel Log AI
 
-**Version:** 3.0.0 (Redesign)  
+**Version:** 3.1.0 (Playful Touches)  
 **Status:** Active  
 **Date:** 2026-06-07  
 **Author:** Product Management Team (AI)
@@ -225,7 +225,10 @@ The application's UI follows a **Neo-Brutalist** design philosophy: high-contras
 - **AppSheet Automation Hook:** `processAppSheetReceipt(rowId)` stub in `Code.gs`.
 - **Mission Report Resilience:** High-priority z-index layering for the HUD overlay.
 
-### 🎨 v3.0 – Redesign (Current)
+### 🎉 v3.1 – Playful Touches (Current)
+- Saved-refill car animation, scanning beam, best-tank and 10,000 km celebrations; location added to the note on every scan.
+
+### 🎨 v3.0 – Redesign
 - Receipt check step, edit and delete with undo, odometer checks, clearer stats, per-vehicle colours, and a layout sized for phones. Where older sections describe the Mission Report, Tailwind, Chart.js or efficiency dots, this release replaces them. See `CHANGELOG.md`.
 
 ### ⛽ v2.11 – Fill Type & Editable Total
