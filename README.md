@@ -25,7 +25,7 @@ It suits you if:
 
 - you drive in **India**. The app uses ₹, km and litres, and reads dates as day-month-year.
 - you have a **Google account** and are 18 or older, which Google requires for the AI key.
-- you have a **computer** for the one-time setup. There is no coding, only copying and pasting.
+- you have a **computer** for the one-time setup. There is no coding.
 
 **What does it cost?** Scanning receipts works with a free Google AI key. Only the **Market** page, which looks up today's fuel prices, needs a key with billing turned on. Everything else works without it. Google can change its limits, so check the [current prices](https://ai.google.dev/gemini-api/docs/pricing).
 
@@ -37,33 +37,21 @@ Do this once, on a computer.
 
 Open [Google AI Studio](https://aistudio.google.com/), sign in, and choose **Get API key**. Copy the key and keep it private, like a password.
 
-### 2. Create your sheet
+### 2. Make your own copy
 
-1. Open a [new Google Sheet](https://sheet.new) and name it, for example *Fuel Log*.
-2. Go to **File > Settings** and check that the time zone is India. This keeps your dates correct.
+**[➡️ Make a copy of Fuel Log AI](https://docs.google.com/spreadsheets/d/1Ch8I0aEtIpkNu95lXw-8s14wpYyob6Glt3foBM2EFwY/copy)**
 
-### 3. Paste in the app
+Sign in if asked, then press **Make a copy**. You now have your own private Google Sheet with the app inside. Google mentions an attached Apps Script file: that is the app.
 
-In your sheet, open **Extensions > Apps Script**. You will make four files. To copy each one, open its link and press the **Copy raw file** button at the top right of the code.
+### 3. Add your AI key
 
-| Copy from | Paste into |
-| :--- | :--- |
-| [Code.gs](src/Code.gs) | The `Code.gs` file that is already there. Delete what is in it first. |
-| [Index.html](src/Index.html) | A new file: press **+**, choose **HTML**, and name it `Index` |
-| [Scripts.html](src/Scripts.html) | A new HTML file named `Scripts` |
-| [Styles.html](src/Styles.html) | A new HTML file named `Styles` |
-
-Type the names exactly as shown, without `.html`. Clear any text already in a new file before you paste, then press **Save**.
-
-### 4. Add your AI key
-
-1. In Apps Script, open **Project Settings** (the gear).
+1. In your new sheet, open **Extensions > Apps Script**, then **Project Settings** (the gear).
 2. Under **Script Properties**, choose **Add script property**.
 3. Set the property to `GEMINI_API_KEY` and the value to your key, then save.
 
-### 5. Turn it on
+### 4. Turn it on
 
-1. Press **Deploy > New deployment**. Press the gear and choose **Web app**.
+1. At the top right of the same page, press **Deploy > New deployment**. Press the gear and choose **Web app**.
 2. Set **Execute as** to **Me**.
 3. Set **Who has access** to **Only myself**, or to **Anyone with Google account** if you want to share it with family.
 4. Press **Deploy**, then **Authorize access**, and choose your account.
@@ -71,7 +59,7 @@ Type the names exactly as shown, without `.html`. Clear any text already in a ne
 > [!NOTE]
 > Google may warn that it **hasn't verified this app**. That is expected, because this is your own private copy and Google has not reviewed it. To continue, choose **Advanced**, then **Go to (your project name)**. The app asks for access to your sheets so it can save refills, and to the internet so it can reach the AI.
 
-### 6. Put it on your phone
+### 5. Put it on your phone
 
 Copy the **Web app URL** and open it on your phone. Then add it to your home screen:
 
@@ -117,7 +105,7 @@ The app suggests an estimate, which looks faded. Replace it with the real readin
 <details>
 <summary><b>It says GEMINI_API_KEY is not configured</b></summary>
 
-The key is missing or its name is misspelt. Go back to step 4. The name must be exactly `GEMINI_API_KEY`.
+The key is missing or its name is misspelt. Go back to step 3. The name must be exactly `GEMINI_API_KEY`.
 </details>
 
 <details>
@@ -141,13 +129,28 @@ Yes, choose the fuel on the Add screen. CNG is sold by the kilogram, so enter ki
 <details>
 <summary><b>How do I get a newer version?</b></summary>
 
-Paste the four files again, as in step 3. Then choose **Deploy > Manage deployments**, press the pencil, set **Version** to **New version**, and press **Deploy**. Your link and your refills stay the same. The [changelog](CHANGELOG.md) lists what is new, and the version you have is shown at the bottom of Stats.
+Your copy does not update by itself. In your sheet, open **Extensions > Apps Script**, and replace what is in these four files. To copy each new one, open its link and press the **Copy raw file** button at the top right of the code.
+
+| Copy from | Paste into |
+| :--- | :--- |
+| [Code.gs](src/Code.gs) | `Code.gs` |
+| [Index.html](src/Index.html) | `Index.html` |
+| [Scripts.html](src/Scripts.html) | `Scripts.html` |
+| [Styles.html](src/Styles.html) | `Styles.html` |
+
+Press **Save**. Then choose **Deploy > Manage deployments**, press the pencil, set **Version** to **New version**, and press **Deploy**. Your link and your refills stay the same. The [changelog](CHANGELOG.md) lists what is new, and the version you have is shown at the bottom of Stats.
 </details>
 
 <details>
 <summary><b>How do I stop using it?</b></summary>
 
 Your refills are already in your Google Sheet, so there is nothing to export. To turn the app off, choose **Deploy > Manage deployments** and archive it.
+</details>
+
+<details>
+<summary><b>Can I set it up without the ready-made copy?</b></summary>
+
+Yes. Create a new Google Sheet, set its time zone to India in **File > Settings**, and open **Extensions > Apps Script**. Paste in [Code.gs](src/Code.gs), then press **+ > HTML** to add files named `Index`, `Scripts` and `Styles`, and paste in [Index.html](src/Index.html), [Scripts.html](src/Scripts.html) and [Styles.html](src/Styles.html). Then carry on from step 3.
 </details>
 
 ## Need help?

@@ -92,6 +92,8 @@ The test link uses the same sheet as the live app, so test entries are real entr
    clasp deploy --deploymentId <live deployment ID> --description "vX.Y.Z - summary"
    ```
 
+5. Update the public template, so new users get this version. Keep a second folder whose `.clasp.json` holds the **template's** script ID, copy `src/` into it, and run `clasp push --force` there. Don't deploy the template, and never put a key or refills in it.
+
 > [!WARNING]
 > `npm run deploy`, or `clasp deploy` without an ID, creates a **new link**. People using the old one won't get the update.
 

@@ -10,6 +10,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Documentation
 - README rewritten for people who use the app, with new screenshots, setup steps, privacy notes and common questions.
+- Setup now starts from a ready-made Google Sheet to copy, instead of pasting four files.
 - New `docs/DEVELOPERS.md` for developers. The PRD and technical review moved to `docs/`.
 
 ---
