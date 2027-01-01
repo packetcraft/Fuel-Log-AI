@@ -89,9 +89,9 @@
                                 </div>
                             </div>
                             <div>
-                                <label class="text-[0.7rem] uppercase">⛽ Fuel Type</label>
+                                <div class="flex items-center mb-1"><label class="!mb-0 text-[0.7rem] uppercase">⛽ Fuel Type</label></div>
                                 <input type="hidden" name="fuel_type" id="fuelType" value="petrol" />
-                                <div id="fuelTypeChips" class="flex gap-1 mt-1">
+                                <div id="fuelTypeChips" class="flex gap-1">
                                     <button type="button" onclick="selectFuelType('petrol')" data-fuel="petrol" class="fuel-chip selected">Petrol</button>
                                     <button type="button" onclick="selectFuelType('diesel')" data-fuel="diesel" class="fuel-chip">Diesel</button>
                                     <button type="button" onclick="selectFuelType('cng')" data-fuel="cng" class="fuel-chip">CNG</button>
@@ -145,7 +145,7 @@
                             </div>
                             <div class="flex">
                                 <input type="text" name="pump_location" id="pump-location" list="stationOptions"
-                                    placeholder="📍 Station" autocomplete="off"
+                                    placeholder="Station" autocomplete="off"
                                     class="neo-input h-11 rounded-r-none flex-1 min-w-0" />
                                 <datalist id="stationOptions"></datalist>
                                 <button type="button" onclick="fetchGPS()"

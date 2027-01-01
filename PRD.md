@@ -1,6 +1,6 @@
 # Product Requirement Document (PRD): Fuel Log AI
 
-**Version:** 2.9.0 (Accessibility & Tooling)  
+**Version:** 2.10.0 (Reliability & Mobile Layout)  
 **Status:** Active  
 **Date:** 2026-06-07  
 **Author:** Product Management Team (AI)
@@ -39,9 +39,9 @@
 -   **AI Receipt Scanning:**
     -   User captures/uploads a receipt image.
     -   **Dual-Trigger Input:** Specific buttons for direct Camera access (`📷`) vs. File explorer (`📁`).
-    -   Frontend compresses image to max 800px and JPEG quality 0.7 before sending to backend.
+    -   Frontend compresses image to max 1200px and JPEG quality 0.7 before sending to backend.
     -   System extracts: `Fuel Quantity`, `Fuel Price`, `Total Amount`, `Date`, and granular location data (`Vendor`, `City`, `Area`).
-    -   Backend Model: Gemini 3.1 Flash-Lite (`gemini-3.1-flash-lite`).
+    -   Backend Model: Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`).
     -   **GPS-Appended Notes:** After AI extraction, the frontend attempts to fetch GPS coordinates and appends them to the `Notes` field (e.g., `"Shell - Whitefield, Bangalore | GPS: 12.9716, 77.5946"`). Falls back gracefully if GPS is unavailable.
     -   **AI Success Highlight:** AI-populated fields receive a yellow ring highlight (`ring-yellow-400`) for 3 seconds.
 
@@ -72,7 +72,7 @@
     -   Fetch current Petrol/Diesel prices for the user's current city using GPS.
     -   Compare user's paid price vs. market average with an AI-generated insight summary.
     -   Display source links for market data.
-    -   Backend: Gemini 3.1 Flash-Lite + Google Maps Reverse Geocoding + Google Search tool.
+    -   Backend: Gemini 3.5 Flash-Lite + Google Maps Reverse Geocoding + Google Search tool.
 
 -   **Mobile Optimization:**
     -   Viewport configuration for proper scaling (`user-scalable=no`, `viewport-fit=cover`).
@@ -90,8 +90,6 @@
     -   A full CSS variable theming system controls all colors for both `light` and `dark` states.
     -   Calendar picker icons are inverted in dark mode via `filter: invert()`.
 
--   **AppSheet Integration Hook:**
-    -   Backend stub `processAppSheetReceipt(rowId)` in `Code.gs` to allow automation via AppSheet or other external triggers.
     -   **Note:** The stub references the sheet name `"Logs"` while the live sheet is named `"Log"` — this must be aligned before activation.
 
 ### Could Have (P2)
@@ -108,8 +106,8 @@
 ### 6.1 Receipt Processing (AI)
 | ID | Requirement Description | Technical Implementation Reference |
 | :--- | :--- | :--- |
-| **FR-01** | System must accept image uploads (JPEG/PNG), compress to max 800px / 0.7 JPEG quality, and convert to Base64. | Frontend `FileReader` + `Canvas` resize |
-| **FR-02** | System must send Base64 image to Gemini 3.1 Flash-Lite for granular entity extraction (Vendor, City, Area, Qty, Price, Date). | `processReceiptWithAI(base64Image)` |
+| **FR-01** | System must accept image uploads (JPEG/PNG), compress to max 1200px / 0.7 JPEG quality, and convert to Base64. | Frontend `FileReader` + `Canvas` resize |
+| **FR-02** | System must send Base64 image to Gemini 3.5 Flash-Lite for granular entity extraction (Vendor, City, Area, Qty, Price, Date). | `processReceiptWithAI(base64Image)` |
 | **FR-03** | System must consolidate extracted location data (Vendor, Area, City) into the `Notes` field and pre-fill the form. | `processReceiptWithAI` backend logic |
 | **FR-04** | Frontend must attempt GPS acquisition post-scan and append coordinates to Notes (format: `| GPS: lat, lon`). | `processImage()` → `navigator.geolocation` |
 
@@ -165,7 +163,7 @@ The application's UI follows a **Neo-Brutalist** design philosophy: high-contras
   - **Sync Logic:** `clasp push` (or `clasp push --force` if push is skipped) uploads files from `src/` to the GAS project; `clasp pull` synchronizes remote changes.
   - **Deployment:** `clasp deploy --description "vX.Y.Z — notes"` creates a new numbered deployment version. Use `clasp deployments` to list active deployments and `clasp undeploy <id>` to remove stale ones. Always push before deploying.
 - **Frontend:** Single-file `src/Index.html` using Tailwind CSS (CDN) + Chart.js (CDN) + Inter font (Google Fonts).
--   **AI Engine:** Google Gemini 3.1 Flash-Lite (`gemini-3.1-flash-lite`).
+-   **AI Engine:** Google Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`).
 -   **Zero-Cost Hosting:** Self-hosted within the user's Google Workspace/Drive account.
 -   **Templating:** Server-side HTML template (`HtmlService.createTemplateFromFile`).
 -   **State Management:** Centralized `state` object on the frontend holding `logs`, `vehicles`, `lastPrice`, `chart`, `colors`, `vehicleColorCount`, `predictions`, `efficiencies`, `logFilter`, `logVisible`, and `chartPeriod`.
@@ -227,7 +225,10 @@ The application's UI follows a **Neo-Brutalist** design philosophy: high-contras
 - **AppSheet Automation Hook:** `processAppSheetReceipt(rowId)` stub in `Code.gs`.
 - **Mission Report Resilience:** High-priority z-index layering for the HUD overlay.
 
-### ♿ v2.9 – Accessibility & Tooling (Current)
+### 🛡️ v2.10 – Reliability & Mobile Layout (Current)
+- Save errors, per-vehicle odometer prediction, and date handling fixed; Add tab layout fixed on phones; AI model moved to `gemini-3.5-flash-lite`. See `CHANGELOG.md`.
+
+### ♿ v2.9 – Accessibility & Tooling
 - **Full ARIA pass:** `<nav role="tablist">`, nav buttons get `role="tab"` + `aria-selected` + `aria-controls`; tab panels get `role="tabpanel"` + `aria-labelledby`; vehicle radio group gets `role="radiogroup"` + `aria-label`; radio items get `role="radio"` + `aria-checked` + `tabindex="0"` + Enter/Space `onkeydown`; log filter pills get `aria-pressed`.
 - **Dynamic ARIA state sync:** `setTab()`, `selectVehicle()`, and `setLogFilter()` keep all ARIA attributes in sync with UI state.
 - **Font size floor raised to 0.65rem:** `0.55rem`/`0.58rem` secondary labels across `Index.html` and `Scripts.html` template strings bumped to meet WCAG 2.1 SC 1.4.4 minimum.

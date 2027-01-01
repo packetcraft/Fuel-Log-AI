@@ -40,6 +40,12 @@
         } catch { return '#'; }
     }
 
+    // Local calendar date; toISOString() would give yesterday before 05:30 IST.
+    function todayLocal() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
     function updateDateDisplay() {
         const val = document.getElementById('refill-date').value;
         const el = document.getElementById('dateText');
@@ -58,7 +64,7 @@
     window.onload = () => {
         const savedTheme = localStorage.getItem('theme') || 'light';
         document.body.setAttribute('data-theme', savedTheme);
-        document.getElementById("refill-date").value = new Date().toISOString().split("T")[0];
+        document.getElementById("refill-date").value = todayLocal();
         updateDateDisplay();
         if (navigator.geolocation && !document.getElementById("pump-location").value) {
             navigator.geolocation.getCurrentPosition(() => {}, (err) => console.log("Auto-GPS failed", err), { timeout: 5000 });
@@ -67,6 +73,9 @@
         const qtyField = document.getElementById('fuel-qty');
         qtyField.addEventListener('input', () => qtyField.classList.toggle('qty-empty', !qtyField.value));
         qtyField.classList.add('qty-empty');
+
+        const kmField = document.getElementById('km-reading');
+        kmField.addEventListener('input', () => { delete kmField.dataset.auto; });
 
         document.addEventListener('click', (e) => {
             const wrapper = document.getElementById('scanMenuWrapper');
@@ -213,8 +222,11 @@
 
     function predictOdometer(v) {
         const kInput = document.getElementById('km-reading');
-        if (kInput.value && kInput.value !== "0") return;
+        // Keep a reading the user typed, but replace one auto-filled for another vehicle.
+        if (kInput.value && kInput.value !== "0" && !kInput.dataset.auto) return;
 
+        kInput.value = '';
+        kInput.dataset.auto = '1';
         const pred = state.predictions[v];
         if (pred && pred.avgKmPerDay > 0) {
             const daysSince = (new Date() - pred.lastDate) / (1000 * 60 * 60 * 24);
@@ -292,11 +304,12 @@
 
         ui.loading("Saving...");
         google.script.run
-            .withSuccessHandler(() => {
+            .withSuccessHandler((res) => {
                 ui.hideLoading();
+                if (!res?.success) return ui.toast("Not saved: " + (res?.error || "please try again"));
                 showMissionReport(data);
                 e.target.reset();
-                document.getElementById("refill-date").value = new Date().toISOString().split("T")[0];
+                document.getElementById("refill-date").value = todayLocal();
                 updateDateDisplay();
                 document.getElementById("pump-location").value = "";
                 selectFuelType('petrol');
@@ -718,6 +731,8 @@
 
                         if (res.data.fuel_type) selectFuelType(res.data.fuel_type, true);
                         const mapping = { 'fuel_qty': 'fuel-qty', 'fuel_price': 'fuel-price', 'refill_date': 'refill-date', 'notes': 'notes' };
+                        // A date input silently blanks itself on any other format.
+                        if (!/^\d{4}-\d{2}-\d{2}$/.test(res.data.refill_date || '')) delete res.data.refill_date;
                         Object.entries(mapping).forEach(([key, id]) => {
                             const el = document.getElementById(id);
                             if (res.data[key] && el) {
@@ -726,6 +741,7 @@
                                 setTimeout(() => el.classList.remove('ring-2', 'ring-yellow-400'), 3000);
                             }
                         });
+                        updateDateDisplay();
                         calculateTotal();
                         const notesField = document.getElementById('notes');
                         const aiNotes = res.data.notes || "";

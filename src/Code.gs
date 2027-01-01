@@ -1,5 +1,5 @@
 const GEMINI_API_KEY = PropertiesService.getScriptProperties().getProperty('GEMINI_API_KEY');
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent?key=' + GEMINI_API_KEY;
+const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + GEMINI_API_KEY;
 
 function onOpen() {
   SpreadsheetApp.getUi()
@@ -56,6 +56,7 @@ function getFuelData() {
     const data = sheet.getDataRange().getValues();
     const headers = data[0];
     const rows = data.slice(1);
+    const timeZone = ss.getSpreadsheetTimeZone();
 
     const logVehicles = [...new Set(rows.map(r => r[0]))].filter(v => v);
     let storedVehicles = [];
@@ -72,7 +73,7 @@ function getFuelData() {
       const obj = {};
       headers.forEach((h, i) => {
         const val = row[i];
-        obj[h.toString().trim()] = (val instanceof Date) ? val.toISOString() : val;
+        obj[h.toString().trim()] = (val instanceof Date) ? Utilities.formatDate(val, timeZone, "yyyy-MM-dd'T'HH:mm:ss") : val;
       });
       return obj;
     });

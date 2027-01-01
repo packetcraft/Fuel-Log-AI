@@ -6,6 +6,22 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [2.10.0] – 2027-01-01 · not yet deployed
+
+### Fixed
+- **Failed saves looked successful:** `submitEntry()` now checks the backend result, shows the error, and keeps the form contents.
+- **Odometer carried over between vehicles:** `predictOdometer()` replaces auto-filled readings when the vehicle changes, and keeps typed ones.
+- **Log dates one day early:** `getFuelData()` formats dates in the spreadsheet's time zone instead of UTC. The form's default date is now the local date.
+- **Scanned date not shown:** the form's date label updates after a receipt scan; dates not in `YYYY-MM-DD` format are ignored.
+- **Mobile layout:** calendar icon no longer covers the date; two vehicle buttons fit without clipping; Station field no longer loses space to the suggestion arrow; Vehicle and Fuel Type rows line up.
+
+### Changed
+- AI model moved from `gemini-3.1-flash-lite` (earliest shutdown 2027-05-07) to `gemini-3.5-flash-lite`.
+- Dev dependencies updated; `npm audit` reports 0 vulnerabilities.
+- README and PRD: removed the deleted AppSheet hook, corrected the image size to 1200px, and added the missing install files.
+
+---
+
 ## [2.9.0] – 2026-06-07 · GAS @165
 
 ### Fixed

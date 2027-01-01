@@ -1,20 +1,27 @@
-# ⚡ Fuel Log AI // Protocol v2.9
+# ⚡ Fuel Log AI // Protocol v2.10
 
 > **Status:** UPLINK_ACTIVE  
 > **Theme:** Neo-Brutalist // Cyber-Yellow  
-> **Engine:** Google Apps Script + Gemini 3.1 Flash-Lite
+> **Engine:** Google Apps Script + Gemini 3.5 Flash-Lite
 
 ## 🌌 Overview
 
 Fuel Log AI — Mobile Receipt Scanning & Analytics
 
-**Version:** 2.9.0 (Accessibility & Tooling)  
-**Engine:** Gemini 3.1 Flash-Lite
+**Version:** 2.10.0 (Reliability & Mobile Layout)  
+**Engine:** Gemini 3.5 Flash-Lite
 
 An AI-powered vehicle expense tracker built on **Google Apps Script** + **Gemini**.
 This application uses AI to scan fuel receipts and provide location-aware market insights.
 
-### 🌟 New in v2.9.0
+### 🌟 New in v2.10.0
+- **Safer saves:** A failed save now shows an error and keeps the form, instead of showing "Log Confirmed".
+- **Correct odometer per vehicle:** Switching vehicles replaces an auto-filled reading; a reading you typed is kept.
+- **Correct dates:** Logs use the sheet's time zone, and scanned receipt dates appear on the form.
+- **Mobile layout:** No calendar icon over the date, both vehicle buttons fit, and the Station field has more room.
+- **AI model:** Gemini 3.5 Flash-Lite.
+
+### v2.9.0
 - **Accessibility (ARIA):** Full semantic markup — tabs, vehicle radio group, and log filter pills now have correct `role`, `aria-selected`/`aria-checked`/`aria-pressed` attributes, and keyboard activation (Enter / Space) on radio items.
 - **Font sizes:** Secondary labels raised to 0.65rem minimum (WCAG 2.1 SC 1.4.4).
 - **Pre-commit hook:** husky v9 runs `npm run lint` automatically before every commit.
@@ -51,9 +58,9 @@ This application uses AI to scan fuel receipts and provide location-aware market
 | Feature | Description |
 | :--- | :--- |
 | 📷 **Scan Receipt Menu** | Single 📷 button expands to Camera (rear-camera) or Gallery sub-menu |
-| 🤖 **AI Receipt Decoding** | Gemini 3.1 Flash-Lite extracts Qty, Price, Vendor, City & Area from receipt images |
+| 🤖 **AI Receipt Decoding** | Gemini 3.5 Flash-Lite extracts Qty, Price, Vendor, City & Area from receipt images |
 | 📍 **GPS-Appended Notes** | After AI scan, GPS coordinates are fetched and appended to Notes automatically |
-| 🗜️ **Image Compression** | Client-side resize to max 800px + 0.7 JPEG quality before API call |
+| 🗜️ **Image Compression** | Client-side resize to max 1200px + 0.7 JPEG quality before API call |
 | 🎖️ **Mission Report HUD** | **[NEW]** Animated bottom-sheet overlay showing KM/L efficiency and S–C Grade |
 | 🚗 **Smart Vehicle Selector** | Radio buttons (≤4 vehicles) or dropdown (5+), with dynamic index-based accent colors |
 | 💰 **Live Market Scan** | GPS-based city lookup → Gemini fetches today's Petrol/Diesel prices with sources; cached 4 hrs in `sessionStorage` |
@@ -63,7 +70,6 @@ This application uses AI to scan fuel receipts and provide location-aware market
 | 📝 **Station Autocomplete** | `<datalist>` suggests previously used pump locations |
 | ⚡ **Price Memory** | Auto-fills last recorded fuel price on new entry |
 | ⛽ **Fuel Types** | Petrol / Diesel / CNG |
-| 🔗 **AppSheet Hook** | `processAppSheetReceipt()` backend stub for external automation workflows |
 
 ---
 
@@ -79,6 +85,7 @@ Since this project runs on Google's serverless infrastructure, you don't need to
 - In your Sheet, go to **Extensions > Apps Script**.
 - **Code.gs:** Paste the contents of `src/Code.gs` into the editor (replacing the default `myFunction` stub).
 - **Index.html:** Click the `+` button > **HTML**, name the file `Index`, and paste the contents of `src/Index.html`.
+- **Scripts.html and Styles.html:** Repeat for `Scripts` and `Styles`. The app will not load without them.
 
 ### 🛠️ Local Development (Advanced)
 For power users, it is recommended to use **[clasp](https://github.com/google/clasp)** (Command Line Apps Script Projects). This allows you to develop locally using VS Code, use Git for version control, and push code without copy-pasting.
@@ -192,11 +199,6 @@ All data is stored in the `Log` sheet tab. Headers are auto-created on first run
 1. **Share the Sheet:** Click **Share** on the Google Sheet and add collegues/family members as **Editors**.
 2. **Web App Access:** Set **"Who has access"** to **"Anyone"** during deployment.
 3. **The Link:** Send them the Web App URL. Each user selects their vehicle from the Smart Vehicle Selector.
-
----
-
-> [!NOTE]
-> **AppSheet Integration:** The `processAppSheetReceipt(rowId)` function in `Code.gs` is a backend stub intended for AppSheet/automation workflows.
 
 ---
 

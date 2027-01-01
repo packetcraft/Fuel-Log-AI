@@ -12,7 +12,6 @@
         --border: var(--black);
         --shadow: var(--black);
         --input-bg: var(--white);
-        --invert-icon: 0;
     }
 
     [data-theme="dark"] {
@@ -25,7 +24,6 @@
         --border: #404040;
         --shadow: #000000;
         --input-bg: #2a2a2a;
-        --invert-icon: 1;
     }
 
     body {
@@ -63,11 +61,6 @@
         border-color: var(--primary) !important;
         transform: translate(-1px, -1px);
         box-shadow: 3px 3px 0px var(--shadow);
-    }
-
-    input::-webkit-calendar-picker-indicator {
-        opacity: 1 !important;
-        filter: invert(var(--invert-icon));
     }
 
     .neo-btn {
@@ -109,7 +102,8 @@
     /* Fuel Type Chips */
     .fuel-chip {
         flex: 1;
-        padding: 0.4rem 0.2rem;
+        min-height: 2.5rem;
+        padding: 0.4rem 0.1rem;
         border: 2px solid var(--border);
         border-radius: 8px;
         font-size: 0.62rem;
@@ -137,6 +131,8 @@
 
     .date-custom { color: transparent !important; }
     .date-custom::-webkit-calendar-picker-indicator { position: absolute; left: 0; top: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+    /* Hide Chrome's datalist arrow: it cut off the station name. Suggestions still appear. */
+    #pump-location::-webkit-calendar-picker-indicator { display: none !important; }
     #refill-date:focus + #dateDisplay { border-color: var(--primary) !important; transform: translate(-1px, -1px); box-shadow: 3px 3px 0px var(--shadow); }
 
     /* Quantity field empty emphasis */
@@ -245,7 +241,8 @@
         display: none;
         height: calc(100svh - 160px);
         overflow-y: auto;
-        padding-bottom: 20px;
+        padding: 0 4px 20px 0; /* right: room for card shadows */
+        scrollbar-width: none;
     }
 
     .nav-active {
@@ -281,12 +278,15 @@
         animation: fadeIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    .vehicle-radio-group { display: none; gap: 0.5rem; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .vehicle-radio-group { display: none; gap: 0.25rem; padding: 2px 3px 3px 2px; margin: -2px 0 0 -2px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
     .vehicle-radio-group::-webkit-scrollbar { display: none; }
     .vehicle-radio {
-        flex: none;
-        min-width: 5rem;
-        padding: 0.65rem 0.9rem;
+        flex: 1 0 auto;
+        min-height: 2.5rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.4rem 0.35rem;
         background: var(--card-bg);
         border: 2px solid var(--border);
         border-radius: 8px;
@@ -295,7 +295,7 @@
         cursor: pointer;
         transition: all 0.2s;
         opacity: 0.6;
-        font-size: 0.8rem;
+        font-size: 0.7rem;
         text-transform: uppercase;
     }
 
