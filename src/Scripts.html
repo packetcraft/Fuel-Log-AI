@@ -112,6 +112,26 @@
         [...el.children].forEach((b, i) => { b.onclick = () => onPick(items[i][0]); });
     }
 
+    // Full / Partial as two little fuel tanks. Tapping one pours fuel in.
+    function pickFill(el, fullText, current, onPick) {
+        if (!el.children.length) {
+            el.classList.add('tanks');
+            el.innerHTML = [fullText, 'Partial'].map(t => `<button type="button"><i></i><span>${t}</span></button>`).join('');
+        }
+        [...el.children].forEach((b, i) => {
+            const value = i === 0;
+            b.classList.toggle('on', value === current);
+            b.setAttribute('aria-pressed', value === current);
+            if (value !== current) b.classList.remove('pour');
+            b.onclick = () => {
+                b.classList.remove('pour');
+                void b.offsetWidth; // restarts the animation
+                b.classList.add('pour');
+                onPick(value);
+            };
+        });
+    }
+
     /* ---------- Cars ---------- */
 
     const SHAPES = {
@@ -223,7 +243,7 @@
         add.setAttribute('aria-label', 'Add a vehicle');
         add.onclick = openNewCar;
         $('carPick').append(add);
-        pick($('fillPick'), [[true, 'Full'], [false, 'Partial']], state.full, v => { state.full = v; renderAdd(); });
+        pickFill($('fillPick'), 'Full', state.full, v => { state.full = v; renderAdd(); });
         $('fuelPick').value = state.fuel;
         showSaveReady();
         fillOdometer();
@@ -458,7 +478,7 @@
             $('rKm').placeholder = guess ? 'About ' + guess : '';
             hint(last ? `Last reading: ${num(last.km_reading).toLocaleString('en-IN')}` : '');
         };
-        const showFull = () => pick($('rFull'), [[true, 'Full tank'], [false, 'Partial']], full, v => { full = v; showFull(); });
+        const showFull = () => pickFill($('rFull'), 'Full tank', full, v => { full = v; showFull(); });
         showCar();
         showFull();
         check();
@@ -543,7 +563,7 @@
             <div class="two"><button type="button" data-close>Cancel</button><button type="button" id="eDelete" class="bad">Delete</button></div>`);
         const draw = () => {
             pickCar($('eCar'), car, v => { car = v; draw(); });
-            pick($('eFull'), [[true, 'Full tank'], [false, 'Partial']], full, v => { full = v; draw(); });
+            pickFill($('eFull'), 'Full tank', full, v => { full = v; draw(); });
             pick($('eFuel'), ['petrol', 'diesel', 'cng'].map(f => [f, f === 'cng' ? 'CNG' : capital(f)]), fuel, v => { fuel = v; draw(); });
             const qty = num($('eQty').value);
             $('eHint').className = 'hint';

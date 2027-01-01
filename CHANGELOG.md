@@ -21,6 +21,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Sheet writes use a lock, and text starting with `=` or `+` is stored as text rather than run as a formula.
 
 - Fuel type is a small drop-down beside Litres and price; Total shares a row with Date.
+- Full / Partial buttons look like fuel tanks and fill when tapped.
 - Dark mode follows the phone. It can be fixed to Light or Dark at the bottom of Stats.
 
 ### Removed
