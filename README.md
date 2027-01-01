@@ -1,231 +1,161 @@
-# ⚡ Fuel Log AI // Protocol v3.3
+# ⛽ Fuel Log AI
 
-> **Status:** UPLINK_ACTIVE  
-> **Theme:** Neo-Brutalist // Cyber-Yellow  
-> **Engine:** Google Apps Script + Gemini 3.5 Flash-Lite
+**Take a photo of your fuel receipt. See your real mileage, what you spend, and which pump is cheapest.**
 
-## 🌌 Overview
+A free, open-source web app for your phone. It keeps everything in a Google Sheet that you own.
 
-Fuel Log AI — Mobile Receipt Scanning & Analytics
+| Your car at a glance | Check the scan | Or type it in | Every refill |
+| :---: | :---: | :---: | :---: |
+| <img src="assets/screen-stats.png" width="200" alt="Stats screen with a mileage message, a 30-day race between two cars, and mileage and cost per km"> | <img src="assets/screen-receipt.png" width="200" alt="Receipt check screen with the station, date, litres, price and total read from a photo"> | <img src="assets/screen-add.png" width="200" alt="Add screen with an odometer, full or partial tank buttons, and a petrol pump display"> | <img src="assets/screen-logs.png" width="200" alt="Logs screen listing refills by month, each with a small mileage gauge"> |
 
-**Version:** 3.3.0 (Smarter Stats)  
-**Engine:** Gemini 3.5 Flash-Lite
+*The cars, pumps and numbers in these pictures are made up.*
 
-An AI-powered vehicle expense tracker built on **Google Apps Script** + **Gemini**.
-This application uses AI to scan fuel receipts and provide location-aware market insights.
+## What it does for you
 
-### 🌟 New in v3.3.0
-- **Smarter Stats:** What's new in one sentence, a next-refill forecast for each car, the best pump for your money, and chart points you can tap.
+- 📷 **No typing.** Photograph the receipt and it fills in the litres, price, total, date and pump. You check it, add the odometer, and save.
+- 📉 **Spots trouble early.** It tells you when a car's mileage has dropped and stayed down.
+- 💰 **Finds your cheapest pump.** It ranks the pumps you use, and shows what the dearer ones cost you.
+- 📅 **Predicts your next refill.** You see roughly when it is due and what it will cost.
+- 🚗 **Handles more than one car.** Each has its own mileage and cost per km, and a race shows which one drove furthest in the last 30 days.
+- 🩹 **Catches mistakes.** It warns you about a wrong date, a total that doesn't add up, or a receipt you already saved. Edits and deletes can be undone.
 
-### v3.2.0
-- **Fun everywhere:** An odometer with rolling number wheels, a petrol pump display, cars on a road, a Save button that fills up, fuel gauges in Logs, and a 30-day race between your cars.
-- **Stats is the first screen**, with Scan receipt on top.
+## Is it for me?
 
-### v3.1.0
-- **Playful touches:** Your car drives in when a refill is saved, a beam sweeps over the receipt while it is read, and best tanks and every 10,000 km get a cheer.
-- **Receipt check:** Same Full / Partial tanks as the Add screen, a full-size note, and your location added to it.
+It suits you if:
 
-### v3.0.0
-- **Check your receipt:** After a scan, review what was read, see warnings for mismatched totals or receipts already saved, then add the odometer and fill type.
-- **Edit and delete:** Tap any entry in Logs. Both can be undone.
-- **Odometer checks:** Estimates are marked, and readings that don't fit the vehicle ask for confirmation.
-- **Clearer Stats:** 30-day spend, cost per km, and mileage against each vehicle's own average.
-- **New layout:** Scan from any screen, Save always visible, and each vehicle in its own colour.
-- **Lighter:** No longer loads Tailwind or Chart.js.
+- you drive in **India**. The app uses ₹, km and litres, and reads dates as day-month-year.
+- you have a **Google account** and are 18 or older, which Google requires for the AI key.
+- you have a **computer** for the one-time setup. There is no coding, only copying and pasting.
 
-### v2.11.0
-- **Fill Type buttons:** Full Tank and Partial are two clear buttons beside the odometer.
-- **Editable total:** Type the rupee amount and the app fills in the litres, or type litres as before.
+**What does it cost?** Scanning receipts works with a free Google AI key. Only the **Market** page, which looks up today's fuel prices, needs a key with billing turned on. Everything else works without it. Google can change its limits, so check the [current prices](https://ai.google.dev/gemini-api/docs/pricing).
 
-### v2.10.0
-- **Safer saves:** A failed save now shows an error and keeps the form, instead of showing "Log Confirmed".
-- **Correct odometer per vehicle:** Switching vehicles replaces an auto-filled reading; a reading you typed is kept.
-- **Correct dates:** Logs use the sheet's time zone, and scanned receipt dates appear on the form.
-- **Mobile layout:** No calendar icon over the date, both vehicle buttons fit, and the Station field has more room.
-- **AI model:** Gemini 3.5 Flash-Lite.
+## Set it up
 
-### v2.9.0
-- **Accessibility (ARIA):** Full semantic markup — tabs, vehicle radio group, and log filter pills now have correct `role`, `aria-selected`/`aria-checked`/`aria-pressed` attributes, and keyboard activation (Enter / Space) on radio items.
-- **Font sizes:** Secondary labels raised to 0.65rem minimum (WCAG 2.1 SC 1.4.4).
-- **Pre-commit hook:** husky v9 runs `npm run lint` automatically before every commit.
-- **Screenshots** moved from repo root to `assets/`.
+Do this once, on a computer.
 
-### v2.8.0
-- **Security hardening**: XSS patched across all `innerHTML` injection points — `esc()` helper sanitizes all user/AI data; `safeUrl()` blocks `javascript:` hrefs; vehicle names removed from inline `onclick` strings.
-- **Readable codebase**: Core functions renamed from single-letter abbreviations (`ref`, `rend`, `sub`, `calc`, `stats`) to descriptive names (`syncData`, `renderLogs`, `submitEntry`, `calculateTotal`, `renderStats`).
-- **`confirmVehicle()` fix**: Adding a new vehicle now immediately re-renders the radio button selector.
-- **API key guard**: Missing `GEMINI_API_KEY` now returns a clear error instead of silently sending `?key=null`.
-- **Backend hardening**: Numeric fields coerced server-side in `saveEntryDirect()`; `lastPrice` resolved by header name, not column index.
-- **CSS cleanup**: Dead utility classes removed; `transition: all` on `body` replaced with specific properties.
+### 1. Get a free AI key
 
-### v2.7.0
-- **AI Model Upgrade**: Migrated from deprecated `gemini-2.0-flash` to `gemini-3.1-flash-lite` for receipt scanning and market price grounding — faster inference, larger context window (1M tokens), and multimodal improvements.
+Open [Google AI Studio](https://aistudio.google.com/), sign in, and choose **Get API key**. Copy the key and keep it private, like a password.
 
-### v2.6.0
-- **Fuel Type Chips**: Petrol / Diesel / CNG now displayed as tap-friendly segmented buttons instead of a dropdown.
-- **Odometer Toggle**: Full Tank is now an inline `✓ Full / Partial` pill beside the Odometer label, freeing a full grid column.
-- **Smarter Add Form**: Quantity field highlights with a dashed yellow border when empty; Notes collapses to 1 row by default.
-- **Scan Menu**: Two scanner buttons merged into a single 📷 button with a Camera / Gallery sub-menu.
-- **GPS Fix**: Station Location input no longer clips text behind the 📍 pin button.
-- **Dynamic Vehicle Colors**: Vehicle radio buttons use index-based colors instead of hardcoded brand names.
-- **Market Cache**: Live market data is cached in `sessionStorage` with a 4-hour TTL — no redundant API calls per session.
-- **Precise Efficiency**: Stats lifetime average now derived from correctly-calculated interval efficiencies, not inflated `max−min` odometer math.
-- **Semantic IDs**: All single-letter form element IDs renamed to readable names (`km-reading`, `fuel-qty`, `fuel-price`, etc.).
+### 2. Create your sheet
 
-![UI Screenshot](https://raw.githubusercontent.com/packetcraft/Fuel-Log-AI/refs/heads/main/assets/ScreenShots2.jpg)
+1. Open a [new Google Sheet](https://sheet.new) and name it, for example *Fuel Log*.
+2. Go to **File > Settings** and check that the time zone is India. This keeps your dates correct.
 
----
+### 3. Paste in the app
 
-## 🚀 Core Features
+In your sheet, open **Extensions > Apps Script**. You will make four files. To copy each one, open its link and press the **Copy raw file** button at the top right of the code.
 
-| Feature | Description |
+| Copy from | Paste into |
 | :--- | :--- |
-| 📷 **Scan Receipt** | Main button on Add, and in the top bar of other screens; take a photo or choose from the gallery, then check the result before saving |
-| 🤖 **AI Receipt Decoding** | Gemini 3.5 Flash-Lite extracts Qty, Price, Vendor, City & Area from receipt images |
-| 📍 **GPS in Notes** | Coordinates are added to the note after a scan; for an older receipt they are marked "Scanned at" |
-| 🗜️ **Image Compression** | Client-side resize to max 1200px + 0.7 JPEG quality before API call |
-| ✅ **Saved Summary** | Shows the km per litre for the tank and how it compares with the vehicle's average |
-| ✏️ **Edit & Delete** | Tap a log entry to change or remove it, with Undo |
-| 🚗 **Vehicle Selector** | Buttons (up to 4 vehicles) or drop-down (5+). Colours are set in `KNOWN_CARS` in `Scripts.html` |
-| 💰 **Live Market Scan** | GPS-based city lookup → Gemini fetches today's Petrol/Diesel prices with sources; cached 4 hrs in `sessionStorage` |
-| 📊 **Stats & Chart** | 30-day spend, six-month bars, per-vehicle mileage and cost per km, and a mileage line chart |
-| 🃏 **Logs** | Refills grouped by month with monthly totals, 50 at a time |
-| 🌙 **Dark Mode** | Follows the phone; can be fixed to Light or Dark at the bottom of Stats |
-| 📝 **Station Autocomplete** | `<datalist>` suggests previously used pump locations |
-| ⚡ **Price Memory** | Auto-fills last recorded fuel price on new entry |
-| ⛽ **Fuel Types** | Petrol / Diesel / CNG |
+| [Code.gs](src/Code.gs) | The `Code.gs` file that is already there. Delete what is in it first. |
+| [Index.html](src/Index.html) | A new file: press **+**, choose **HTML**, and name it `Index` |
+| [Scripts.html](src/Scripts.html) | A new HTML file named `Scripts` |
+| [Styles.html](src/Styles.html) | A new HTML file named `Styles` |
+
+Type the names exactly as shown, without `.html`. Clear any text already in a new file before you paste, then press **Save**.
+
+### 4. Add your AI key
+
+1. In Apps Script, open **Project Settings** (the gear).
+2. Under **Script Properties**, choose **Add script property**.
+3. Set the property to `GEMINI_API_KEY` and the value to your key, then save.
+
+### 5. Turn it on
+
+1. Press **Deploy > New deployment**. Press the gear and choose **Web app**.
+2. Set **Execute as** to **Me**.
+3. Set **Who has access** to **Only myself**, or to **Anyone with Google account** if you want to share it with family.
+4. Press **Deploy**, then **Authorize access**, and choose your account.
+
+> [!NOTE]
+> Google may warn that it **hasn't verified this app**. That is expected, because this is your own private copy and Google has not reviewed it. To continue, choose **Advanced**, then **Go to (your project name)**. The app asks for access to your sheets so it can save refills, and to the internet so it can reach the AI.
+
+### 6. Put it on your phone
+
+Copy the **Web app URL** and open it on your phone. Then add it to your home screen:
+
+- **Android (Chrome):** menu **⋮ > Add to Home screen**
+- **iPhone (Safari):** **Share > Add to Home Screen**
+
+Allow the location when asked if you want it saved in your notes. The app works without it.
+
+## Everyday use
+
+1. Fill up, then tap **Scan receipt**.
+2. Check the numbers, pick the car, and enter the odometer.
+3. Choose **Full** if you filled the tank to the top, or **Partial** if you didn't. Then save.
+
+**Mileage appears after your second full tank.** The app measures from one full tank to the next, and counts any partial fills in between.
+
+## Sharing and privacy
+
+> [!IMPORTANT]
+> **Anyone who can open your app link can see, change and delete your refills.** Send it only to people you trust, and don't post it publicly.
+
+- **Your refills** stay in your Google Sheet. The makers of this project cannot see them.
+- **Your receipt photo** is sent to Google's AI to be read. The app doesn't keep a copy.
+- **With a free AI key,** Google may use what you send to improve its products, and people may review it. Cover card numbers or phone numbers before you take the photo. With a paid key, Google says it doesn't use your content this way. See [Google's terms](https://ai.google.dev/gemini-api/terms).
+- **Your location,** if you allow it, is saved in the refill's note. The Market page also uses it to find your city.
+
+Family members need only the link, not access to the sheet.
+
+## Common questions
+
+<details>
+<summary><b>The scan got something wrong</b></summary>
+
+Correct it on the check screen before you save. If you have already saved it, tap the refill in **Logs** to edit it. A flat, well-lit photo of the whole receipt works best.
+</details>
+
+<details>
+<summary><b>I forgot to note the odometer</b></summary>
+
+The app suggests an estimate, which looks faded. Replace it with the real reading if you can, because mileage depends on it. If you have an old entry with no reading, you can leave it. The app works out the mileage across both tanks.
+</details>
+
+<details>
+<summary><b>It says GEMINI_API_KEY is not configured</b></summary>
+
+The key is missing or its name is misspelt. Go back to step 4. The name must be exactly `GEMINI_API_KEY`.
+</details>
+
+<details>
+<summary><b>The Market page shows no prices</b></summary>
+
+Allow the location for the page, and check that your AI key has billing turned on. Free keys don't include the price search.
+</details>
+
+<details>
+<summary><b>The location is not added</b></summary>
+
+Check that location is on for your phone and allowed for your browser. Indoors, it can take a few seconds or fail.
+</details>
+
+<details>
+<summary><b>Can I use it for diesel or CNG?</b></summary>
+
+Yes, choose the fuel on the Add screen. CNG is sold by the kilogram, so enter kilograms where it says litres. The mileage is then km per kg.
+</details>
+
+<details>
+<summary><b>How do I get a newer version?</b></summary>
+
+Paste the four files again, as in step 3. Then choose **Deploy > Manage deployments**, press the pencil, set **Version** to **New version**, and press **Deploy**. Your link and your refills stay the same. The [changelog](CHANGELOG.md) lists what is new, and the version you have is shown at the bottom of Stats.
+</details>
+
+<details>
+<summary><b>How do I stop using it?</b></summary>
+
+Your refills are already in your Google Sheet, so there is nothing to export. To turn the app off, choose **Deploy > Manage deployments** and archive it.
+</details>
+
+## Need help?
+
+[Open an issue](https://github.com/packetcraft/Fuel-Log-AI/issues) and say what you did and what you saw. Issues are public, so leave out your app link, your AI key and your location.
+
+**Developer?** Start with the [developer guide](docs/DEVELOPERS.md).
 
 ---
 
-## 🛠️ Deployment (How to Use)
-Since this project runs on Google's serverless infrastructure, you don't need to install Node.js or run a local server.
-
-### 1. Initialize Database
-- Create a new empty [Google Sheet](https://sheet.new). This will act as your database.
-- The sheet header row and formatting are created automatically on first use.
-- Alternatively, use the **Fuel Log AI > Initialize Database** spreadsheet menu after installing the script.
-
-### 2. Install Engine
-- In your Sheet, go to **Extensions > Apps Script**.
-- **Code.gs:** Paste the contents of `src/Code.gs` into the editor (replacing the default `myFunction` stub).
-- **Index.html:** Click the `+` button > **HTML**, name the file `Index`, and paste the contents of `src/Index.html`.
-- **Scripts.html and Styles.html:** Repeat for `Scripts` and `Styles`. The app will not load without them.
-
-### 🛠️ Local Development (Advanced)
-For power users, it is recommended to use **[clasp](https://github.com/google/clasp)** (Command Line Apps Script Projects). This allows you to develop locally using VS Code, use Git for version control, and push code without copy-pasting.
-
-> [!TIP]
-> This project is configured to use the `src/` directory as the source root. All `.gs` and `.html` files **must** reside in `src/` to be correctly synced.
-
-**1st Time Setup:**
-```bash
-# 1. Install clasp globally
-npm install -g @google/clasp
-
-# 2. Enable Apps Script API
-# Visit: https://script.google.com/home/usersettings and toggle to "ON"
-
-# 3. Login to your Google account
-clasp login
-
-# 4. Link the project
-# Copy the template and paste your Google Apps Script Project ID
-cp .clasp.json.example .clasp.json
-
-# (Or alternatively, use clasp clone which overwrites the config)
-# clasp clone "your_script_id_here" --rootDir src
-```
-
-**Regular Maintenance:**
-```bash
-# Pull remote changes from Google Drive to local /src
-clasp pull
-
-# Push local changes from /src to the cloud
-clasp push
-
-# Force push (bypasses clasp's change-detection — use if push skips unexpectedly)
-clasp push --force
-
-# Open the Apps Script IDE in your browser
-clasp open-script
-
-# Open the deployed web app in your browser
-clasp open-web-app
-```
-
-**Deploying a New Version:**
-```bash
-# Create a new deployment (generates a new version number)
-clasp deploy --description "v2.x.x — short description of changes"
-
-# List all existing deployments and their IDs
-clasp deployments
-
-# List all saved script versions
-clasp versions
-
-# Remove a specific deployment by its ID
-clasp undeploy <deploymentId>
-```
-
-> [!TIP]
-> Always run `clasp push` (or `clasp push --force`) before `clasp deploy` to ensure the latest local code is live in the new version.
-
-### 3. Inject Intelligence (API Key)
-- Get your free API Key from [Google AI Studio](https://aistudio.google.com/).
-- In Apps Script, go to **Project Settings** (⚙️) > **Script Properties**.
-- Add a new property:
-  - **Property:** `GEMINI_API_KEY`
-  - **Value:** `your_actual_api_key_here`
-
-### 4. Deploy
-- Click **Deploy** > **New Deployment**.
-- **Select type:** Web App.
-- **Execute as:** Me.
-- **Who has access:** Anyone (for family sharing) or Only Myself.
-- Click **Deploy** and grant the requested permissions.
-
-### 5. Launch
-- Copy the **Web App URL**.
-- Open it on your phone's browser.
-- Tap **Share > Add to Home Screen** for a full-screen, app-like experience.
-
----
-
-## 📱 Mobile Optimization
-- **`100svh`** height handles mobile browser chrome transitions smoothly.
-- **16px min font size** on all inputs prevents iOS auto-zoom on focus.
-- **`inputmode="decimal"`** triggers the correct numeric keypad on mobile.
-- **`viewport-fit=cover`** fills the screen edge-to-edge on notched devices.
-
----
-
-## 💾 Database Schema
-All data is stored in the `Log` sheet tab. Headers are auto-created on first run:
-
-| Column | Type | Notes |
-| :--- | :--- | :--- |
-| `vehicle_name` | String | Selected vehicle |
-| `km_reading` | Float | Odometer at refill |
-| `fuel_qty` | Float | Liters added |
-| `refill_amount` | Float | Total cost (₹) |
-| `fuel_price` | Float | Price per liter |
-| `refill_date` | Date | `YYYY-MM-DD` |
-| `pump_location` | String | Station name or GPS coords |
-| `full_tank` | Boolean | Whether tank was filled to full |
-| `notes` | String | AI vendor+location + optional GPS coords |
-| `fuel_type` | String | Type of fuel (petrol, diesel, cng) |
-
----
-
-## 👥 Multi-User (Bro Sharing)
-1. **Share the Sheet:** Click **Share** on the Google Sheet and add collegues/family members as **Editors**.
-2. **Web App Access:** Set **"Who has access"** to **"Anyone"** during deployment.
-3. **The Link:** Send them the Web App URL. Each user selects their vehicle from the Smart Vehicle Selector.
-
----
-
-**Developed by:** [Packetcraft](https://github.com/packetcraft)  
-**License:** MIT  
-*"Drive optimized. Log AI."*
+Made by [Packetcraft](https://github.com/packetcraft). Free to use under the [MIT License](LICENSE).

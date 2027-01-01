@@ -6,6 +6,14 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [Unreleased]
+
+### Documentation
+- README rewritten for people who use the app, with new screenshots, setup steps, privacy notes and common questions.
+- New `docs/DEVELOPERS.md` for developers. The PRD and technical review moved to `docs/`.
+
+---
+
 ## [3.3.0] – 2027-01-01 · GAS @174
 
 ### Added
