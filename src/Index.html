@@ -3,239 +3,94 @@
 
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport"
-        content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Fuel Log AI</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <?!= include('Styles'); ?>
 </head>
 
-<body class="max-w-md mx-auto p-4 flex flex-col bg-[var(--bg)]">
-    <div id="toastContainer"></div>
-
-    <div id="loadingOverlay">
-        <div class="w-10 h-10 border-4 border-yellow-400 border-t-transparent rounded-full animate-spin mb-4"></div>
-        <p id="loadText" class="text-xs text-white tracking-widest uppercase">
-            Loading...
-        </p>
-    </div>
-
-    <div id="missionReport" style="display: none;" onclick="this.style.display='none'">
-        <div class="mission-card">
-            <p class="font-bold tracking-widest uppercase text-xs mb-2">Refill Complete</p>
-            <h2 class="text-3xl font-black tracking-tighter">Log Confirmed</h2>
-            <div id="grade" class="grade-badge">A</div>
-            <div class="grid grid-cols-2 gap-4 text-center my-4 w-full">
-                <div>
-                    <p class="text-xs uppercase font-bold">Efficiency</p>
-                    <p id="effVal" class="text-2xl font-black">-- <span class="text-xs">KM/L</span></p>
-                </div>
-                <div>
-                    <p class="text-xs uppercase font-bold">Trend</p>
-                    <p id="effTrend" class="text-2xl font-black text-black">STABLE</p>
-                </div>
-            </div>
-            <p class="text-xs mt-6 uppercase">Tap to close</p>
-        </div>
-    </div>
-
-    <header class="flex justify-between items-center mb-4 neo-card p-2">
-        <div class="flex items-center gap-2">
-            <button onclick="toggleTheme()" class="neo-btn neo-btn-secondary p-2 text-xl leading-none">
-                🌓
+<body>
+    <div id="app">
+        <header>
+            <h1>Fuel Log AI</h1>
+            <button type="button" id="scanBtn" class="pri">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M8 8h8M8 12h8M8 16h4" /></svg>
+                Scan receipt
             </button>
-            <h1 class="text-xl font-black tracking-tighter">
-                Fuel Log AI
-            </h1>
-        </div>
-        <div class="relative" id="scanMenuWrapper">
-            <button onclick="toggleScanMenu()" class="neo-btn p-3 text-2xl leading-none" title="Scan Receipt">📷</button>
-            <div id="scanMenu" class="hidden absolute right-0 top-full mt-1 z-50 neo-card overflow-hidden" style="min-width:130px">
-                <button onclick="openScanner(true);closeScanMenu()" class="block w-full px-4 py-2.5 text-[0.65rem] font-black uppercase text-left hover:bg-[var(--primary)] transition-colors">📷 Camera</button>
-                <button onclick="openScanner(false);closeScanMenu()" class="block w-full px-4 py-2.5 text-[0.65rem] font-black uppercase text-left border-t-2 border-[var(--border)] hover:bg-[var(--primary)] transition-colors">📁 Gallery</button>
-            </div>
-        </div>
+            <button type="button" id="themeBtn" aria-label="Switch dark or light mode">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" /></svg>
+            </button>
+            <input type="file" id="cam" accept="image/*" hidden />
+        </header>
 
-        <input type="file" id="cam" accept="image/jpeg,image/png,image/heic" class="hidden"
-            onchange="processImage(event)" />
-    </header>
+        <main>
+            <form id="tab0" novalidate>
+                <div id="carPick" class="seg cars" role="group" aria-label="Vehicle"></div>
 
-    <main class="flex-1 overflow-hidden">
-        <div id="tab0" role="tabpanel" aria-labelledby="nav-tab0" class="tab-panel active">
-            <form id="f" onsubmit="submitEntry(event)" class="space-y-4">
-                <div class="neo-card overflow-hidden">
-                    <div class="p-4 space-y-4">
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <div class="flex justify-between items-center mb-1">
-                                    <label class="!mb-0 text-[0.7rem] uppercase">Vehicle</label>
-                                    <button type="button" onclick="addVehicle()"
-                                        class="text-[0.6rem] font-black uppercase tracking-widest text-[#FF4646]">+
-                                        New</button>
-                                </div>
-                                <select name="vehicle_name" id="vehicleSelect"
-                                    class="neo-input font-black h-11" onchange="predictOdometer(this.value)"></select>
-                                <div class="relative" id="vehicleRadioWrapper">
-                                    <div id="vehicleRadioGroup" role="radiogroup" aria-label="Select vehicle" class="vehicle-radio-group"></div>
-                                    <div id="vehicleScrollHint" class="hidden absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[var(--card-bg)] to-transparent pointer-events-none rounded-r"></div>
-                                </div>
-                                <div id="newVehicleRow" class="hidden flex gap-1 mt-1">
-                                    <input type="text" id="newVehicleInput" placeholder="Vehicle name..."
-                                        class="neo-input text-[0.7rem] py-1 px-2 flex-1 h-8"
-                                        onkeydown="if(event.key==='Enter'){event.preventDefault();confirmVehicle()}" />
-                                    <button type="button" onclick="confirmVehicle()"
-                                        class="neo-btn h-8 px-3 text-xs">✓</button>
-                                </div>
-                            </div>
-                            <div>
-                                <div class="flex items-center mb-1"><label class="!mb-0 text-[0.7rem] uppercase">⛽ Fuel Type</label></div>
-                                <input type="hidden" name="fuel_type" id="fuelType" value="petrol" />
-                                <div id="fuelTypeChips" class="flex gap-1">
-                                    <button type="button" onclick="selectFuelType('petrol')" data-fuel="petrol" class="fuel-chip selected">Petrol</button>
-                                    <button type="button" onclick="selectFuelType('diesel')" data-fuel="diesel" class="fuel-chip">Diesel</button>
-                                    <button type="button" onclick="selectFuelType('cng')" data-fuel="cng" class="fuel-chip">CNG</button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-4">
-                            <div>
-                                <div class="flex items-center mb-1"><label for="km-reading" class="!mb-0 text-[0.7rem] uppercase">🏎️ Odometer (KM)</label></div>
-                                <input type="number" name="km_reading" id="km-reading" step="0.1" inputmode="decimal" required
-                                    class="neo-input h-11" />
-                            </div>
-                            <div>
-                                <div class="flex items-center mb-1"><span id="fillTypeLabel" class="text-[0.7rem] uppercase">🛢️ Fill Type</span></div>
-                                <div id="fillTypeChips" role="group" aria-labelledby="fillTypeLabel" class="flex gap-1 h-11">
-                                    <button type="button" onclick="setFullTank(true)" data-full="true" aria-pressed="true" class="fuel-chip selected">Full Tank</button>
-                                    <button type="button" onclick="setFullTank(false)" data-full="false" aria-pressed="false" class="fuel-chip">Partial</button>
-                                </div>
-                                <input type="checkbox" name="full_tank" id="ft" class="hidden" checked />
-                            </div>
-                        </div>
+                <div class="two">
+                    <div>
+                        <label for="km-reading">Odometer (km)</label>
+                        <input type="number" id="km-reading" step="0.1" inputmode="decimal" />
+                        <p class="hint" id="kmHint"></p>
                     </div>
-
-                    <div class="p-4 bg-[var(--primary)]/10 border-t-2 border-[var(--border)]">
-                        <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-3 mb-3">
-                            <div>
-                                <label class="text-[0.7rem] uppercase">Quantity (L)</label>
-                                <input type="number" name="fuel_qty" id="fuel-qty" step="0.01" inputmode="decimal" required
-                                    oninput="useQuantity()" class="neo-input !bg-white !text-black h-11" />
-                            </div>
-                            <div class="flex flex-col items-center justify-end pb-2 text-[0.65rem] font-black uppercase opacity-30 tracking-widest text-center leading-tight"><span>×</span><span>rate</span></div>
-                            <div>
-                                <label class="text-[0.7rem] uppercase">Price / L</label>
-                                <input type="number" name="fuel_price" id="fuel-price" step="0.01" inputmode="decimal" required
-                                    oninput="calculateTotal()" class="neo-input !bg-white !text-black h-11" />
-                            </div>
-                        </div>
-                        <div id="total_cost_card"
-                            class="p-3 border-dashed border-2 border-[var(--border)] rounded-lg flex justify-between items-center bg-[var(--primary)] text-[var(--black)]">
-                            <label for="refill-total" class="!mb-0 text-xs font-black uppercase">Total Amount</label>
-                            <div class="flex items-center gap-1 text-2xl font-black">
-                                <span>₹</span>
-                                <input type="number" name="refill_amount" id="refill-total" step="0.01" min="0" inputmode="decimal"
-                                    placeholder="0.00" oninput="useTotal()" class="total-input" />
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="p-4 border-t-2 border-[var(--border)] bg-[var(--bg)]/30">
-                        <div class="grid grid-cols-2 gap-4">
-                            <div class="relative h-11">
-                                <input type="date" name="refill_date" id="refill-date" required
-                                    class="neo-input h-11 date-custom"
-                                    onchange="updateDateDisplay()" />
-                                <div id="dateDisplay" class="absolute inset-0 flex items-center px-3 text-sm pointer-events-none"><span id="dateText"></span></div>
-                            </div>
-                            <div class="flex">
-                                <input type="text" name="pump_location" id="pump-location" list="stationOptions"
-                                    placeholder="Station" autocomplete="off"
-                                    class="neo-input h-11 rounded-r-none flex-1 min-w-0" />
-                                <datalist id="stationOptions"></datalist>
-                                <button type="button" onclick="fetchGPS()"
-                                    class="neo-btn h-11 w-11 p-0 rounded-l-none border-l-0 text-xl leading-none shadow-none translate-y-0 active:translate-y-0 shrink-0">📍</button>
-                            </div>
-                        </div>
+                    <div>
+                        <span class="lab">Fill type</span>
+                        <div id="fillPick" class="seg" role="group" aria-label="Fill type"></div>
                     </div>
                 </div>
 
-                <textarea name="notes" id="notes" placeholder="📝 Notes (AI results appear here)..." rows="1"
-                    oninput="fitNotes()"
-                    class="neo-input text-sm"></textarea>
+                <div class="two">
+                    <div>
+                        <label for="fuel-qty">Litres</label>
+                        <input type="number" id="fuel-qty" step="0.01" inputmode="decimal" placeholder="0.00" />
+                    </div>
+                    <div>
+                        <label for="fuel-price">Price per litre (₹)</label>
+                        <input type="number" id="fuel-price" step="0.01" inputmode="decimal" />
+                    </div>
+                </div>
 
-                <button type="submit" id="s" class="neo-btn w-full py-4 text-xl tracking-tighter">Save Log
-                    Entry</button>
+                <div class="card total">
+                    <label for="refill-total">Total ₹</label>
+                    <input type="number" id="refill-total" step="0.01" inputmode="decimal" placeholder="0.00" />
+                </div>
+
+                <div class="two">
+                    <div>
+                        <label for="refill-date">Date</label>
+                        <div class="date"><input type="date" id="refill-date" /><span></span></div>
+                    </div>
+                    <div>
+                        <label for="pump-location">Station</label>
+                        <div class="station">
+                            <input type="text" id="pump-location" list="stationOptions" placeholder="Name" autocomplete="off" />
+                            <button type="button" id="gpsBtn" aria-label="Use my location"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s7-6.200 7-11.500a7 7 0 0 0-14 0C5 14.800 12 21 12 21z" /><circle cx="12" cy="9.500" r="2.300" /></svg></button>
+                        </div>
+                        <datalist id="stationOptions"></datalist>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="row"><span class="lab">Fuel</span><button type="button" id="noteBtn" class="link">+ Add note</button></div>
+                    <div id="fuelPick" class="seg" role="group" aria-label="Fuel"></div>
+                </div>
+
+                <div id="noteRow" hidden>
+                    <label for="notes">Note</label>
+                    <input type="text" id="notes" />
+                </div>
             </form>
-        </div>
+            <section id="tab1" hidden></section>
+            <section id="tab2" hidden></section>
+            <section id="tab3" hidden></section>
+        </main>
 
-        <div id="tab1" role="tabpanel" aria-labelledby="nav-tab1" class="tab-panel">
-            <div id="logFilterBar" class="flex gap-2 flex-wrap mb-3"></div>
-            <div class="neo-card overflow-hidden">
-                <div id="logList" class="flex flex-col">
-                </div>
-            </div>
-        </div>
+        <div id="saveBar"><button type="submit" form="tab0" id="saveBtn" class="pri big">Save refill</button></div>
+        <nav id="nav" aria-label="Screens"></nav>
+    </div>
 
-        <div id="tab2" role="tabpanel" aria-labelledby="nav-tab2" class="tab-panel space-y-4">
-            <div id="statsSummaryBar" class="neo-card p-3 grid grid-cols-3 text-center gap-2"></div>
-            <div id="statsGrid" class="grid gap-4"></div>
-            <div class="p-3 neo-card space-y-3">
-                <div id="chartPeriodFilter" class="flex gap-2 justify-center"></div>
-                <canvas id="effChart"></canvas>
-            </div>
-        </div>
-
-        <div id="tab3" role="tabpanel" aria-labelledby="nav-tab3" class="tab-panel space-y-4">
-            <div class="text-center neo-card p-4">
-                <p id="mCity" class="text-[0.7rem] font-black uppercase tracking-widest opacity-70">
-                    —
-                </p>
-                <div id="mInsight" class="text-lg font-black mt-1 leading-tight"></div>
-            </div>
-            <div id="mMarket" class="grid grid-cols-2 gap-4 text-center"></div>
-            <div id="mSources" class="space-y-3"></div>
-        </div>
-    </main>
-
-    <nav role="tablist"
-        class="fixed bottom-0 left-0 right-0 bg-[var(--card-bg)] border-t-4 border-[var(--border)] grid grid-cols-4 h-16 z-50">
-        <button role="tab" aria-selected="true" aria-controls="tab0" onclick="setTab(0)"
-            class="nav-btn flex flex-col items-center justify-center nav-active font-black text-[0.6rem] uppercase border-r-2 border-[var(--border)]">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3"
-                stroke="currentColor" class="nav-icon">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-            </svg>
-            Add
-        </button>
-        <button role="tab" aria-selected="false" aria-controls="tab1" onclick="setTab(1)"
-            class="nav-btn flex flex-col items-center justify-center text-gray-400 font-black text-[0.6rem] uppercase border-r-2 border-[var(--border)]">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3"
-                stroke="currentColor" class="nav-icon">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
-            </svg>
-            Logs
-        </button>
-        <button role="tab" aria-selected="false" aria-controls="tab2" onclick="setTab(2)"
-            class="nav-btn flex flex-col items-center justify-center text-gray-400 font-black text-[0.6rem] uppercase border-r-2 border-[var(--border)]">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3"
-                stroke="currentColor" class="nav-icon">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                    d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-            </svg>
-            Stats
-        </button>
-        <button role="tab" aria-selected="false" aria-controls="tab3" onclick="setTab(3)"
-            class="nav-btn flex flex-col items-center justify-center text-gray-400 font-black text-[0.6rem] uppercase">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="3"
-                stroke="currentColor" class="nav-icon">
-                <path stroke-linecap="round" stroke-linejoin="round"
-                    d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            Market
-        </button>
-    </nav>
+    <dialog id="sheet" aria-label="Details"><div id="sheetBody"></div></dialog>
+    <dialog id="busy" aria-label="Please wait"><div class="spin"></div><p id="busyText"></p></dialog>
+    <div id="toast" role="status" popover="manual"></div>
     <?!= include('Scripts'); ?>
 </body>
 

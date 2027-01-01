@@ -1,799 +1,799 @@
 <script>
+    const DAY = 864e5;
+    const PAGE = 50;
+
     const state = {
         logs: [],
         vehicles: [],
-        lastPrice: 0,
-        chart: null,
-        colors: ["#1a1a1a", "#fde047", "#28a745", "#dc3545", "#fd7e14"],
-        vehicleColorCount: 4,
-        predictions: {},
-        efficiencies: {},
-        logFilter: 'ALL',
-        logVisible: 50,
-        chartPeriod: 'ALL',
-        totalTyped: false // true: rupee total was typed, so litres are derived from it
+        tab: 0,
+        car: '',
+        full: true,
+        fuel: 'petrol',
+        totalTyped: false,  // true: rupee total was typed, so litres are derived from it
+        kmAuto: true,       // true: odometer is our estimate, not typed by the user
+        logFilter: '',
+        logVisible: PAGE,
+        chartMonths: 0,
+        market: null,
+        confirmed: ''       // warning the user has already seen for the add form
     };
 
-    const ui = {
-        loading: (t) => {
-            document.getElementById("loadText").textContent = t;
-            document.getElementById("loadingOverlay").style.display = "flex";
-        },
-        hideLoading: () => document.getElementById("loadingOverlay").style.display = "none",
-        toast: (text) => {
-            const container = document.getElementById('toastContainer');
-            const t = document.createElement('div');
-            t.className = 'toast';
-            t.textContent = text;
-            container.appendChild(t);
-            setTimeout(() => t.remove(), 3300);
-        }
-    };
+    const $ = id => document.getElementById(id);
+    const num = v => parseFloat(v) || 0;
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+    const rupees = n => '₹' + Math.round(n).toLocaleString('en-IN');
+    const isFull = l => l.full_tank === true || String(l.full_tank).toLowerCase() === 'true';
+    const dayOf = l => String(l.refill_date).split('T')[0];
+    const toDate = iso => new Date(iso + 'T00:00:00');
+    const capital = s => s.charAt(0).toUpperCase() + s.slice(1);
+    const average = list => list.length ? list.reduce((a, b) => a + b, 0) / list.length : 0;
 
-    function esc(s) {
-        return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    // Local calendar date; toISOString() would give yesterday before 05:30 IST.
+    function isoDay(d) {
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     }
+    const today = () => isoDay(new Date());
+    function daysAgo(n) { const d = new Date(); d.setDate(d.getDate() - n); return isoDay(d); }
+    function showDate(iso, options = { day: '2-digit', month: 'short', year: 'numeric' }) {
+        const d = toDate(iso);
+        return isNaN(d) ? '' : d.toLocaleDateString('en-IN', options);
+    }
+    const shortDate = iso => showDate(iso, { day: 'numeric', month: 'short' });
 
     function safeUrl(url) {
         try {
             const u = new URL(url);
-            return (u.protocol === 'https:' || u.protocol === 'http:') ? url : '#';
+            return u.protocol === 'https:' || u.protocol === 'http:' ? url : '#';
         } catch { return '#'; }
     }
 
-    // Local calendar date; toISOString() would give yesterday before 05:30 IST.
-    function todayLocal() {
-        const d = new Date();
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-    }
+    /* ---------- Server calls, messages, pop-ups ---------- */
 
-    function updateDateDisplay() {
-        const val = document.getElementById('refill-date').value;
-        const el = document.getElementById('dateText');
-        if (!val || !el) return;
-        const d = new Date(val + 'T00:00:00');
-        el.textContent = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-    }
-
-    function toggleTheme() {
-        const current = document.body.getAttribute('data-theme');
-        const target = current === 'dark' ? 'light' : 'dark';
-        document.body.setAttribute('data-theme', target);
-        localStorage.setItem('theme', target);
-    }
-
-    window.onload = () => {
-        const savedTheme = localStorage.getItem('theme') || 'light';
-        document.body.setAttribute('data-theme', savedTheme);
-        document.getElementById("refill-date").value = todayLocal();
-        updateDateDisplay();
-        if (navigator.geolocation && !document.getElementById("pump-location").value) {
-            navigator.geolocation.getCurrentPosition(() => {}, (err) => console.log("Auto-GPS failed", err), { timeout: 5000 });
-        }
-
-        const qtyField = document.getElementById('fuel-qty');
-        qtyField.addEventListener('input', () => qtyField.classList.toggle('qty-empty', !qtyField.value));
-        qtyField.classList.add('qty-empty');
-
-        const kmField = document.getElementById('km-reading');
-        kmField.addEventListener('input', () => { delete kmField.dataset.auto; });
-
-        document.addEventListener('click', (e) => {
-            const wrapper = document.getElementById('scanMenuWrapper');
-            if (wrapper && !wrapper.contains(e.target)) closeScanMenu();
+    // Resolves with the server's result; rejects when the call or the action failed.
+    function server(name, ...args) {
+        return new Promise((resolve, reject) => {
+            google.script.run
+                .withSuccessHandler(res => {
+                    if (res?.success) return resolve(res);
+                    const error = new Error(res?.error || 'Something went wrong. Please try again.');
+                    error.stale = res?.stale;
+                    reject(error);
+                })
+                .withFailureHandler(reject)[name](...args);
         });
+    }
 
-        syncData();
+    let toastTimer;
+    function toast(text, undo) {
+        const el = $('toast');
+        const box = document.createElement('div');
+        const label = document.createElement('span');
+        label.textContent = text;
+        box.append(label);
+        if (undo) {
+            const btn = document.createElement('button');
+            btn.textContent = 'Undo';
+            btn.onclick = () => { hideToast(); undo(); };
+            box.append(btn);
+        }
+        el.replaceChildren(box);
+        hideToast();
+        el.showPopover?.(); // top layer, so it also shows above an open dialog
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, undo ? 8000 : 4500);
+    }
+    function hideToast() { if ($('toast').matches(':popover-open')) $('toast').hidePopover(); }
+
+    function busy(text) {
+        $('busyText').textContent = text;
+        if (!$('busy').open) $('busy').showModal();
+    }
+    const idle = () => $('busy').close();
+
+    function openSheet(html) {
+        $('sheetBody').innerHTML = html;
+        $('sheetBody').querySelector('h2').tabIndex = -1;
+        if (!$('sheet').open) $('sheet').showModal();
+        $('sheetBody').querySelector('h2').focus(); // not a field, so the keyboard stays closed
+        $('sheet').scrollTop = 0;
+        $('sheetBody').querySelectorAll('.date input').forEach(bindDate);
+        $('sheetBody').querySelectorAll('[data-close]').forEach(b => { b.onclick = closeSheet; });
+    }
+    const closeSheet = () => $('sheet').close();
+
+    function paintDate(input) { input.nextElementSibling.textContent = input.value ? showDate(input.value) : 'Pick a date'; }
+    function bindDate(input) { paintDate(input); input.addEventListener('input', () => paintDate(input)); }
+    const dateField = (id, value) => `<div class="date"><input type="date" id="${id}" value="${esc(value)}"><span></span></div>`;
+
+    // Row of buttons where one is selected. items: [value, html, style]
+    function pick(el, items, current, onPick) {
+        el.innerHTML = items.map(([v, html, style]) =>
+            `<button type="button" class="${v === current ? 'on' : ''}" aria-pressed="${v === current}" style="${style || ''}">${html}</button>`).join('');
+        [...el.children].forEach((b, i) => { b.onclick = () => onPick(items[i][0]); });
+    }
+
+    /* ---------- Cars ---------- */
+
+    const SHAPES = {
+        sedan: ['M2 12.500V9c0-1.200.8-2 2-2.300l4-.9 4.500-3.500c.8-.6 1.700-.9 2.700-.9h5.300c1.200 0 2.300.5 3.100 1.300l3.300 3.100 3.500.9c1 .3 1.600 1 1.600 2.100v3.700z', 'M10.500 6.200 14 3.400h3v2.800zM18.800 6.200V3.400h2.200l3 2.800z'],
+        suv: ['M2 12.500V6.800c0-1 .5-1.700 1.400-2L5 2.200C5.300 1.500 6 1.200 6.800 1.200h13.400c1 0 1.900.4 2.600 1.100l3.300 3.400 4 .9c1.200.3 1.900 1.200 1.900 2.300v3.600z', 'M6 5.800 7.200 3.200H13v2.600zM14.800 5.800V3.200h5l2.700 2.600z']
     };
+    // paint: icon and log stripe. on/onInk: selected button. light/dark: chart line per theme.
+    const KNOWN_CARS = {
+        octavia: { shape: 'sedan', paint: '#bfad9c', on: '#bfad9c', onInk: '#1a1a1a', light: '#7a6351', dark: '#dccbbb' }, // Cappuccino Beige
+        kylaq: { shape: 'suv', paint: '#7d8c1e', on: '#66741a', onInk: '#ffffff', light: '#5f6b12', dark: '#b7c94a' }      // Olive Gold
+    };
+    const OTHER_CARS = [
+        { shape: 'sedan', paint: '#3b82f6', on: '#1d4ed8', onInk: '#ffffff', light: '#1d4ed8', dark: '#93c5fd' },
+        { shape: 'sedan', paint: '#f97316', on: '#c2410c', onInk: '#ffffff', light: '#c2410c', dark: '#fdba74' },
+        { shape: 'sedan', paint: '#a855f7', on: '#7e22ce', onInk: '#ffffff', light: '#7e22ce', dark: '#d8b4fe' }
+    ];
+    function carLook(name) {
+        const isKnown = v => Object.keys(KNOWN_CARS).find(k => String(v).toLowerCase().includes(k));
+        const known = isKnown(name);
+        if (known) return KNOWN_CARS[known];
+        const others = state.vehicles.filter(v => !isKnown(v));
+        return OTHER_CARS[Math.max(0, others.indexOf(name)) % OTHER_CARS.length];
+    }
+    function carIcon(name) {
+        const look = carLook(name);
+        const [body, glass] = SHAPES[look.shape];
+        return `<svg class="car" viewBox="0 0 34 17" aria-hidden="true"><path d="${body}" fill="${look.paint}"/><path d="${glass}" fill="#fff" stroke-width="1"/><circle cx="9" cy="12.700" r="3" fill="#1a1a1a"/><circle cx="25" cy="12.700" r="3" fill="#1a1a1a"/></svg>`;
+    }
+    const carName = name => `<span class="nm">${carIcon(name)}<span>${esc(name)}</span></span>`;
+    const carItem = name => [name, carName(name), `--on:${carLook(name).on};--on-ink:${carLook(name).onInk}`];
+    const lineColor = name => carLook(name)[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'];
 
-    function addVehicle() {
-        const row = document.getElementById('newVehicleRow');
-        row.classList.remove('hidden');
-        document.getElementById('newVehicleInput').focus();
+    // Buttons for up to 4 cars, a drop-down for more.
+    function pickCar(el, current, onPick) {
+        if (state.vehicles.length <= 4) return pick(el, state.vehicles.map(carItem), current, onPick);
+        el.innerHTML = `<select aria-label="Vehicle">${state.vehicles.map(v => `<option ${v === current ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+        el.firstChild.onchange = e => onPick(state.vehicles[e.target.selectedIndex]);
     }
 
-    function confirmVehicle() {
-        const input = document.getElementById('newVehicleInput');
-        const n = input.value.trim();
-        if (n) {
-            if (!state.vehicles.includes(n)) state.vehicles.push(n);
-            const s = document.getElementById("vehicleSelect");
-            s.add(new Option(n, n));
-            s.value = n;
-            renderVehicleSelector(n);
-            predictOdometer(n);
-            google.script.run.addVehicle(n);
+    /* ---------- Calculations ---------- */
+
+    // One car's entries, oldest first.
+    function logsOf(car) {
+        return state.logs.filter(l => l.vehicle_name === car)
+            .sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || num(a.km_reading) - num(b.km_reading));
+    }
+
+    // Full tank to full tank mileage. Returns [{ log, value }], oldest first.
+    function mileage(car) {
+        const out = [];
+        let last = 0, fuel = 0;
+        logsOf(car).forEach(log => {
+            const km = num(log.km_reading);
+            fuel += num(log.fuel_qty);
+            if (!isFull(log) || km <= 0) return;
+            if (last > 0 && km > last && fuel > 0) out.push({ log, value: (km - last) / fuel });
+            last = km;
+            fuel = 0;
+        });
+        return out;
+    }
+
+    function estimateKm(car, day) {
+        const logs = logsOf(car).filter(l => num(l.km_reading) > 0);
+        if (!logs.length) return '';
+        const first = logs[0], last = logs[logs.length - 1];
+        const days = (toDate(dayOf(last)) - toDate(dayOf(first))) / DAY;
+        const perDay = days > 0 ? Math.max(0, (num(last.km_reading) - num(first.km_reading)) / days) : 0;
+        const since = Math.max(0, (toDate(day || today()) - toDate(dayOf(last))) / DAY);
+        return Math.round(num(last.km_reading) + perDay * since);
+    }
+
+    // Spots an odometer typed against the wrong car, or with a digit wrong.
+    function odometerWarning(entry, ignore) {
+        const logs = logsOf(entry.vehicle_name).filter(l => l !== ignore && num(l.km_reading) > 0);
+        const before = logs.filter(l => dayOf(l) <= entry.refill_date).pop();
+        const after = logs.find(l => dayOf(l) > entry.refill_date);
+        const km = num(entry.km_reading);
+        if (before && km < num(before.km_reading)) return `Lower than ${entry.vehicle_name}'s reading of ${num(before.km_reading).toLocaleString('en-IN')} on ${shortDate(dayOf(before))}. Right car?`;
+        if (after && km > num(after.km_reading)) return `Higher than ${entry.vehicle_name}'s later reading of ${num(after.km_reading).toLocaleString('en-IN')} on ${shortDate(dayOf(after))}. Right car?`;
+        if (before && entry.fuel_qty > 0 && isFull(entry) && isFull(before) && (km - num(before.km_reading)) / entry.fuel_qty > 40) {
+            return `That is ${Math.round(km - num(before.km_reading)).toLocaleString('en-IN')} km since the last refill. Right car?`;
         }
-        input.value = '';
-        document.getElementById('newVehicleRow').classList.add('hidden');
+        return '';
     }
 
-    function renderVehicleSelector(selectedVehicle) {
-        const s = document.getElementById("vehicleSelect");
-        const rg = document.getElementById("vehicleRadioGroup");
-        if (state.vehicles.length > 0 && state.vehicles.length <= 4) {
-            s.style.display = 'none';
-            rg.style.display = 'flex';
-            rg.innerHTML = state.vehicles.map((v, i) => {
-                const cls = `btn-color-${i % state.vehicleColorCount}`;
-                return `<div role="radio" aria-checked="${v === selectedVehicle ? 'true' : 'false'}" tabindex="0" class="vehicle-radio ${cls}" data-vehicle="${esc(v)}" onclick="selectVehicle(this.dataset.vehicle, this)" onkeydown="if(event.key==='Enter'||event.key===' ')selectVehicle(this.dataset.vehicle,this)">${esc(v)}</div>`;
-            }).join('');
-            const active = Array.from(rg.children).find(c => c.dataset.vehicle === selectedVehicle);
-            if (active) active.classList.add('selected');
-            const hint = document.getElementById('vehicleScrollHint');
-            if (hint) setTimeout(() => hint.classList.toggle('hidden', rg.scrollWidth <= rg.clientWidth), 50);
-        } else {
-            s.style.display = 'block';
-            rg.style.display = 'none';
-        }
+    function missing(entry) {
+        if (!entry.vehicle_name) return 'Add a vehicle first.';
+        if (!(entry.km_reading > 0)) return 'Enter the odometer reading.';
+        if (!(entry.fuel_qty > 0)) return 'Enter the litres or the total.';
+        if (!(entry.refill_amount > 0)) return 'Enter the price or the total.';
+        if (!entry.refill_date) return 'Pick a date.';
+        if (entry.refill_date > today()) return 'The date is in the future.';
+        return '';
     }
 
-    function selectFuelType(type, highlight = false) {
-        document.getElementById('fuelType').value = type;
-        document.querySelectorAll('#fuelTypeChips .fuel-chip').forEach(btn => {
-            btn.classList.toggle('selected', btn.dataset.fuel === type);
-            if (highlight && btn.dataset.fuel === type) {
-                btn.classList.add('ring-2', 'ring-yellow-400');
-                setTimeout(() => btn.classList.remove('ring-2', 'ring-yellow-400'), 3000);
-            }
+    /* ---------- Add screen ---------- */
+
+    function renderAdd() {
+        pickCar($('carPick'), state.car, car => {
+            state.car = car;
+            state.fuel = lastFuel(car);
+            renderAdd();
         });
+        const add = document.createElement('button');
+        add.type = 'button';
+        add.className = 'add';
+        add.textContent = '+';
+        add.setAttribute('aria-label', 'Add a vehicle');
+        add.onclick = openNewCar;
+        $('carPick').append(add);
+        pick($('fillPick'), [[true, 'Full'], [false, 'Partial']], state.full, v => { state.full = v; renderAdd(); });
+        pick($('fuelPick'), ['petrol', 'diesel', 'cng'].map(f => [f, f === 'cng' ? 'CNG' : capital(f)]), state.fuel, v => { state.fuel = v; renderAdd(); });
+        fillOdometer();
     }
 
-    function setFullTank(isFull) {
-        document.getElementById('ft').checked = isFull;
-        document.querySelectorAll('#fillTypeChips .fuel-chip').forEach(btn => {
-            const active = btn.dataset.full === String(isFull);
-            btn.classList.toggle('selected', active);
-            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
-    }
+    function lastFuel(car) { return String(logsOf(car).pop()?.fuel_type || 'petrol').toLowerCase(); }
 
-    function toggleScanMenu() { document.getElementById('scanMenu').classList.toggle('hidden'); }
-    function closeScanMenu() { document.getElementById('scanMenu').classList.add('hidden'); }
-
-    function setTab(idx) {
-        document.querySelectorAll(".tab-panel").forEach((p, i) => p.classList.toggle("active", i === idx));
-        document.querySelectorAll(".nav-btn").forEach((b, i) => {
-            b.classList.toggle("nav-active", i === idx);
-            b.classList.toggle("text-gray-400", i !== idx);
-            b.setAttribute('aria-selected', i === idx ? 'true' : 'false');
-        });
-        if (idx === 1) renderLogs();
-        if (idx === 2) renderStats();
-        if (idx === 3) loadMarket();
-    }
-
-    function calculatePredictions() {
-        state.predictions = {};
-        state.vehicles.forEach(v => {
-            const vLogs = state.logs.filter(l => l.vehicle_name === v).sort((a, b) => new Date(a.refill_date) - new Date(b.refill_date));
-            if (vLogs.length > 0) {
-                const lastLog = vLogs[vLogs.length - 1];
-                let avg = 0;
-                if (vLogs.length >= 2) {
-                    const firstLog = vLogs[0];
-                    const totalDist = parseFloat(lastLog.km_reading) - parseFloat(firstLog.km_reading);
-                    const totalDays = (new Date(lastLog.refill_date) - new Date(firstLog.refill_date)) / (1000 * 60 * 60 * 24);
-                    if (totalDays > 0) avg = totalDist / totalDays;
-                }
-                state.predictions[v] = {
-                    lastKM: parseFloat(lastLog.km_reading),
-                    lastDate: new Date(lastLog.refill_date),
-                    avgKmPerDay: avg
-                };
-            }
-        });
-    }
-
-    function calculateEfficiencies() {
-        state.efficiencies = {};
-        state.vehicles.forEach(v => {
-            const vLogs = state.logs
-                .filter(l => l.vehicle_name === v)
-                .sort((a, b) => new Date(a.refill_date) - new Date(b.refill_date));
-
-            let accumulatedFuel = 0;
-            let lastFullKM = -1;
-
-            vLogs.forEach((log) => {
-                const isFull = log.full_tank === true || log.full_tank === "true";
-                const currentKM = parseFloat(log.km_reading);
-                const currentFuel = parseFloat(log.fuel_qty);
-
-                if (isFull) {
-                    if (lastFullKM > 0) {
-                        const distSinceFull = currentKM - lastFullKM;
-                        const totalFuelSpent = accumulatedFuel + currentFuel;
-                        if (distSinceFull > 0 && totalFuelSpent > 0) {
-                            const dateKey = log.refill_date.split("T")[0];
-                            const key = `${dateKey}_${v}`;
-                            if (state.efficiencies[key] === undefined) {
-                                state.efficiencies[key] = distSinceFull / totalFuelSpent;
-                            }
-                        }
-                    }
-                    lastFullKM = currentKM;
-                    accumulatedFuel = 0;
-                } else {
-                    accumulatedFuel += currentFuel;
-                }
-            });
-        });
-    }
-
-    function predictOdometer(v) {
-        const kInput = document.getElementById('km-reading');
-        // Keep a reading the user typed, but replace one auto-filled for another vehicle.
-        if (kInput.value && kInput.value !== "0" && !kInput.dataset.auto) return;
-
-        kInput.value = '';
-        kInput.dataset.auto = '1';
-        const pred = state.predictions[v];
-        if (pred && pred.avgKmPerDay > 0) {
-            const daysSince = (new Date() - pred.lastDate) / (1000 * 60 * 60 * 24);
-            const predictedKM = pred.lastKM + (pred.avgKmPerDay * daysSince);
-            kInput.value = Math.round(predictedKM * 10) / 10;
-            kInput.classList.add('ring-2', 'ring-blue-400');
-            setTimeout(() => kInput.classList.remove('ring-2', 'ring-blue-400'), 2000);
-            ui.toast("Predicted Odometer " + kInput.value);
-        } else if (pred) {
-            kInput.value = pred.lastKM;
-        }
-    }
-
-    function syncData() {
-        ui.loading("Syncing...");
-        google.script.run
-            .withSuccessHandler((res) => {
-                ui.hideLoading();
-                if (!res.success) return ui.toast(res.error || "Sync Failed");
-
-                state.logs = res.data;
-                state.vehicles = res.vehicles;
-                state.lastPrice = res.lastPrice;
-
-                calculatePredictions();
-                calculateEfficiencies();
-
-                const stations = [...new Set(state.logs.map(l => l.pump_location).filter(s => s?.trim()))].sort();
-                document.getElementById('stationOptions').innerHTML = stations.map(s => `<option value="${esc(s)}">`).join('');
-
-                if (state.lastPrice > 0 && !document.getElementById('fuel-price').value) {
-                    document.getElementById('fuel-price').value = state.lastPrice;
-                }
-
-                const s = document.getElementById("vehicleSelect");
-                const currentVal = s.value;
-                s.innerHTML = state.vehicles.length ? '' : '<option value="My Car">My Car</option>';
-                state.vehicles.forEach(v => s.add(new Option(v, v)));
-                if (currentVal && state.vehicles.includes(currentVal)) s.value = currentVal;
-
-                renderVehicleSelector(s.value);
-                if (s.value) predictOdometer(s.value);
-                buildLogFilterPills();
-            })
-            .withFailureHandler(err => { ui.hideLoading(); ui.toast("Error: " + err.message); })
-            .getFuelData();
-    }
-
-    function selectVehicle(v, el) {
-        document.getElementById("vehicleSelect").value = v;
-        document.querySelectorAll('.vehicle-radio').forEach(d => {
-            d.classList.remove('selected');
-            d.setAttribute('aria-checked', 'false');
-        });
-        if (el) {
-            el.classList.add('selected');
-            el.setAttribute('aria-checked', 'true');
-        }
-        predictOdometer(v);
-    }
-
-    // Grow the notes box to show all of its text.
-    function fitNotes() {
-        const el = document.getElementById('notes');
-        el.style.height = 'auto';
-        if (el.value) el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
-    }
-
-    function useQuantity() {
-        state.totalTyped = false;
-        calculateTotal();
-    }
-
-    function useTotal() {
-        state.totalTyped = true;
-        calculateTotal();
+    function fillOdometer() {
+        const el = $('km-reading');
+        if (state.kmAuto) el.value = estimateKm(state.car, $('refill-date').value);
+        const estimated = state.kmAuto && el.value !== '';
+        el.classList.toggle('est', estimated);
+        const last = logsOf(state.car).pop();
+        $('kmHint').className = 'hint';
+        $('kmHint').textContent = estimated ? 'Estimate, tap to fix' : last ? 'Last: ' + num(last.km_reading).toLocaleString('en-IN') : '';
     }
 
     // Fills in whichever of litres / total the user did not type.
     function calculateTotal() {
-        const qtyEl = document.getElementById("fuel-qty");
-        const totalEl = document.getElementById("refill-total");
-        const p = parseFloat(document.getElementById("fuel-price").value) || 0;
+        const price = num($('fuel-price').value);
         if (state.totalTyped) {
-            const t = parseFloat(totalEl.value) || 0;
-            qtyEl.value = t > 0 && p > 0 ? (t / p).toFixed(2) : '';
+            const total = num($('refill-total').value);
+            $('fuel-qty').value = total > 0 && price > 0 ? (total / price).toFixed(2) : '';
         } else {
-            const q = parseFloat(qtyEl.value) || 0;
-            totalEl.value = q > 0 && p > 0 ? (q * p).toFixed(2) : '';
+            const qty = num($('fuel-qty').value);
+            $('refill-total').value = qty > 0 && price > 0 ? (qty * price).toFixed(2) : '';
         }
-        qtyEl.classList.toggle('qty-empty', !qtyEl.value);
     }
 
-    function submitEntry(e) {
+    function latestPrice() {
+        const latest = [...state.logs].sort((a, b) => dayOf(b).localeCompare(dayOf(a))).find(l => num(l.fuel_price) > 0);
+        return latest ? num(latest.fuel_price) : '';
+    }
+
+    function resetForm() {
+        Object.assign(state, { full: true, totalTyped: false, kmAuto: true, confirmed: '' });
+        ['fuel-qty', 'refill-total', 'pump-location', 'notes'].forEach(id => { $(id).value = ''; });
+        $('fuel-price').value = latestPrice();
+        $('refill-date').value = today();
+        paintDate($('refill-date'));
+        $('noteRow').hidden = true;
+        $('noteBtn').hidden = false;
+        renderAdd();
+    }
+
+    function submitForm(e) {
         e.preventDefault();
-        const data = Object.fromEntries(new FormData(e.target));
-        data.full_tank = document.getElementById("ft").checked;
-        if (!data.pump_location?.trim()) data.pump_location = "";
-
-        ui.loading("Saving...");
-        google.script.run
-            .withSuccessHandler((res) => {
-                ui.hideLoading();
-                if (!res?.success) return ui.toast("Not saved: " + (res?.error || "please try again"));
-                showMissionReport(data);
-                e.target.reset();
-                document.getElementById("refill-date").value = todayLocal();
-                updateDateDisplay();
-                document.getElementById("pump-location").value = "";
-                selectFuelType('petrol');
-                setFullTank(true);
-                state.totalTyped = false;
-                document.getElementById('fuel-qty').classList.add('qty-empty');
-                fitNotes();
-                const firstRadio = document.querySelector('.vehicle-radio');
-                if (firstRadio) {
-                    document.querySelectorAll('.vehicle-radio').forEach(d => d.classList.remove('selected'));
-                    firstRadio.classList.add('selected');
-                    document.getElementById('vehicleSelect').value = firstRadio.dataset.vehicle;
-                }
-                setTimeout(syncData, 1000);
-            })
-            .withFailureHandler(err => { ui.hideLoading(); ui.toast("Error: " + err.message); })
-            .saveEntryDirect(data);
-    }
-
-    function showMissionReport(entry) {
-        const el = document.getElementById("missionReport");
-        const vLogs = state.logs
-            .filter(l => l.vehicle_name === entry.vehicle_name)
-            .sort((a, b) => new Date(b.refill_date) - new Date(a.refill_date));
-
-        let eff = "--", grade = "B", trend = "STABLE";
-
-        if (entry.full_tank && vLogs.length > 0) {
-            let accumulatedFuel = 0;
-            let lastFullLog = null;
-
-            for (const log of vLogs) {
-                const isFull = log.full_tank === true || log.full_tank === "true";
-                if (isFull) { lastFullLog = log; break; }
-                accumulatedFuel += parseFloat(log.fuel_qty) || 0;
-            }
-
-            if (lastFullLog) {
-                const dist = parseFloat(entry.km_reading) - parseFloat(lastFullLog.km_reading);
-                const totalFuel = accumulatedFuel + parseFloat(entry.fuel_qty);
-                if (dist > 0 && totalFuel > 0) {
-                    const eVal = dist / totalFuel;
-                    eff = eVal.toFixed(1);
-                    grade = eVal > 22 ? "S" : (eVal > 18 ? "A" : (eVal > 15 ? "B" : "C"));
-                }
-            }
+        const entry = {
+            vehicle_name: state.car,
+            km_reading: num($('km-reading').value),
+            fuel_qty: num($('fuel-qty').value),
+            fuel_price: num($('fuel-price').value),
+            refill_amount: num($('refill-total').value),
+            refill_date: $('refill-date').value,
+            pump_location: $('pump-location').value.trim(),
+            full_tank: state.full,
+            notes: $('notes').value.trim(),
+            fuel_type: state.fuel
+        };
+        const gap = missing(entry);
+        if (gap) return toast(gap);
+        const warning = state.kmAuto ? 'The odometer is still an estimate.' : odometerWarning(entry);
+        if (warning && state.confirmed !== warning) {
+            state.confirmed = warning;
+            $('kmHint').className = 'hint bad';
+            $('kmHint').textContent = warning;
+            return toast(warning + ' Tap Save again to keep it.');
         }
-
-        document.getElementById("effVal").innerHTML = `${eff} <span class="text-xs">KM/L</span>`;
-        document.getElementById("effTrend").textContent = trend;
-        document.getElementById("grade").textContent = grade;
-        el.style.display = 'flex';
-        setTimeout(() => el.style.display = "none", 6000);
+        saveNew(entry, resetForm);
     }
 
-    function buildLogFilterPills() {
-        const bar = document.getElementById("logFilterBar");
-        if (!bar) return;
-        const pills = ['ALL', ...state.vehicles];
-        bar.innerHTML = pills.map(v =>
-            `<button class="log-filter-pill text-[0.6rem] font-black uppercase tracking-wider px-3 py-1.5 rounded border-2 border-[var(--border)] transition-colors ${v === state.logFilter ? 'bg-black text-white' : 'bg-white text-black'}" aria-pressed="${v === state.logFilter ? 'true' : 'false'}" data-v="${esc(v)}" onclick="setLogFilter(this.dataset.v)">${esc(v)}</button>`
-        ).join('');
+    async function saveNew(entry, onSaved) {
+        busy('Saving...');
+        try {
+            await server('saveEntryDirect', entry);
+        } catch (err) {
+            idle();
+            return toast('Not saved: ' + err.message);
+        }
+        idle();
+        state.logs.unshift(entry);
+        onSaved?.();
+        showSaved(entry);
+        syncData(true);
     }
 
-    function setLogFilter(v) {
-        state.logFilter = v;
-        state.logVisible = 50;
-        document.querySelectorAll('.log-filter-pill').forEach(p => {
-            const active = p.dataset.v === v;
-            p.setAttribute('aria-pressed', active ? 'true' : 'false');
-            p.classList.toggle('bg-black', active);
-            p.classList.toggle('text-white', active);
-            p.classList.toggle('bg-white', !active);
-            p.classList.toggle('text-black', !active);
+    function showSaved(entry) {
+        const all = mileage(entry.vehicle_name);
+        const mine = all.find(m => m.log === entry);
+        const usual = average(all.filter(m => m !== mine).map(m => m.value));
+        let result = `<p>${isFull(entry) ? 'Mileage appears after your next full tank.' : 'Partial fill. It counts towards mileage at your next full tank.'}</p>`;
+        if (mine) {
+            const diff = usual ? (mine.value - usual) / usual * 100 : 0;
+            const words = Math.abs(diff) <= 2 ? 'Same as your average' : `${Math.abs(diff).toFixed(0)}% ${diff > 0 ? 'better' : 'worse'} than your average`;
+            result = `<div class="num">${mine.value.toFixed(1)} <small>km per litre</small></div>` +
+                (usual ? `<p class="${diff > 2 ? 'good' : diff < -2 ? 'bad' : ''}"><b>${words}</b> of ${usual.toFixed(1)}</p>` : '');
+        }
+        openSheet(`<h2>Refill saved</h2>
+            <div class="card stack"><div class="row"><h3>${carName(entry.vehicle_name)}</h3><span>${rupees(entry.refill_amount)}, ${num(entry.fuel_qty).toFixed(2)} L</span></div><div>${result}</div></div>
+            <button type="button" class="pri big" data-close>Done</button>
+            <button type="button" id="seeLogs">See it in Logs</button>`);
+        $('seeLogs').onclick = () => { closeSheet(); setTab(1); };
+    }
+
+    function openNewCar() {
+        openSheet(`<h2>Add a vehicle</h2><div><label for="newCar">Name</label><input id="newCar" type="text" maxlength="30"></div>
+            <button type="button" class="pri big" id="newCarSave">Add vehicle</button><button type="button" data-close>Cancel</button>`);
+        const save = async () => {
+            const name = $('newCar').value.trim();
+            if (!name) return $('newCar').focus();
+            const existing = state.vehicles.find(v => v.toLowerCase() === name.toLowerCase());
+            if (!existing) {
+                busy('Adding...');
+                try {
+                    await server('addVehicle', name);
+                } catch (err) {
+                    idle();
+                    return toast('Not added: ' + err.message);
+                }
+                idle();
+                state.vehicles.push(name);
+            }
+            state.car = existing || name;
+            state.fuel = lastFuel(state.car);
+            closeSheet();
+            renderAdd();
+        };
+        $('newCarSave').onclick = save;
+        $('newCar').onkeydown = e => { if (e.key === 'Enter') save(); };
+    }
+
+    function locate(onFound, onFail, options) {
+        if (!navigator.geolocation) return onFail();
+        navigator.geolocation.getCurrentPosition(p => onFound(p.coords), onFail, options);
+    }
+
+    /* ---------- Receipt scan ---------- */
+
+    function openScan() {
+        openSheet(`<h2>Scan receipt</h2><button type="button" class="pri big" id="useCamera">Take a photo</button>
+            <button type="button" class="big" id="useGallery">Choose from gallery</button><button type="button" data-close>Cancel</button>`);
+        const choose = camera => () => {
+            closeSheet();
+            const input = $('cam');
+            input.value = ''; // lets the same photo be chosen twice
+            if (camera) input.setAttribute('capture', 'environment'); else input.removeAttribute('capture');
+            input.click();
+        };
+        $('useCamera').onclick = choose(true);
+        $('useGallery').onclick = choose(false);
+    }
+
+    // Shrinks the photo and returns it as base64 JPEG.
+    function shrinkPhoto(file) {
+        return new Promise((resolve, reject) => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                const scale = Math.min(1, 1200 / Math.max(img.width, img.height));
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.round(img.width * scale);
+                canvas.height = Math.round(img.height * scale);
+                canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+                URL.revokeObjectURL(url);
+                resolve(canvas.toDataURL('image/jpeg', 0.7).split(',')[1]);
+            };
+            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("This photo can't be opened. Try a JPEG or PNG.")); };
+            img.src = url;
         });
-        renderLogs();
     }
+
+    async function scanFile(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        busy('Reading receipt...');
+        try {
+            const res = await server('processReceiptWithAI', await shrinkPhoto(file));
+            idle();
+            openReceipt(res.data);
+        } catch (err) {
+            idle();
+            toast('Scan failed: ' + err.message);
+        }
+    }
+
+    function openReceipt(data) {
+        let car = state.car, full = null, confirmed = '';
+        const date = /^\d{4}-\d{2}-\d{2}$/.test(data.refill_date || '') ? data.refill_date : '';
+        const fuel = String(data.fuel_type || lastFuel(car)).toLowerCase();
+        const field = (id, label, value) => `<div><dt><label for="${id}">${label}</label></dt><dd><input id="${id}" type="number" step="0.01" inputmode="decimal" value="${value > 0 ? value : ''}"></dd></div>`;
+        openSheet(`<h2>Check your receipt</h2><div id="rMsg" class="stack"></div>
+            <div class="card"><h3>Read from the receipt</h3><dl>
+                <div><dt><label for="rStation">Station</label></dt><dd><input id="rStation" type="text" value="${esc(data.vendor)}"></dd></div>
+                <div><dt><label for="rDate">Date</label></dt><dd>${dateField('rDate', date)}</dd></div>
+                ${field('rQty', 'Litres', num(data.fuel_qty))}${field('rPrice', 'Price per litre', num(data.fuel_price))}${field('rTotal', 'Total ₹', num(data.refill_amount))}
+                <div><dt><label for="rNotes">Note</label></dt><dd><input id="rNotes" type="text" value="${esc(data.notes)}"></dd></div>
+            </dl></div>
+            <div class="card stack"><h3>Only you know this</h3>
+                <div id="rCar" class="seg cars" role="group" aria-label="Vehicle"></div>
+                <div><label for="rKm">Odometer (km)</label><input id="rKm" type="number" step="0.1" inputmode="decimal"><p class="hint" id="rHint"></p></div>
+                <div><span class="lab">Did you fill the tank?</span><div id="rFull" class="seg" role="group" aria-label="Fill type"></div></div>
+            </div>
+            <button type="button" class="pri big" id="rSave">Save refill</button><button type="button" data-close>Cancel</button>`);
+
+        const read = () => ({
+            vehicle_name: car, km_reading: num($('rKm').value), fuel_qty: num($('rQty').value), fuel_price: num($('rPrice').value),
+            refill_amount: num($('rTotal').value), refill_date: $('rDate').value, pump_location: $('rStation').value.trim(),
+            full_tank: full, notes: $('rNotes').value.trim(), fuel_type: fuel
+        });
+        const check = () => {
+            const entry = read(), messages = [];
+            const same = state.logs.find(l => dayOf(l) === entry.refill_date && Math.abs(num(l.fuel_qty) - entry.fuel_qty) < 0.01);
+            if (same) messages.push(`<p class="warn">This looks already saved: ${esc(same.vehicle_name)}, ${shortDate(dayOf(same))}, ${num(same.fuel_qty).toFixed(2)} L.</p>`);
+            if (!entry.fuel_qty || !entry.fuel_price || !entry.refill_amount) messages.push('<p class="warn">Some numbers could not be read. Please fill them in.</p>');
+            else {
+                const expected = entry.fuel_qty * entry.fuel_price;
+                messages.push(Math.abs(expected - entry.refill_amount) > 2
+                    ? `<p class="warn">The numbers don't match. ${entry.fuel_qty} L × ₹${entry.fuel_price.toFixed(2)} is ₹${expected.toFixed(2)}, but the total reads ₹${entry.refill_amount.toFixed(2)}.</p>`
+                    : '<p class="ok">Litres × price matches the printed total.</p>');
+            }
+            $('rMsg').innerHTML = messages.join('');
+            $('rSave').textContent = same ? 'Save anyway' : 'Save refill';
+        };
+        const hint = (text, bad) => { $('rHint').className = bad ? 'hint bad' : 'hint'; $('rHint').textContent = text; };
+        const showCar = () => {
+            pickCar($('rCar'), car, v => { car = v; showCar(); });
+            const last = logsOf(car).pop(), guess = estimateKm(car, $('rDate').value);
+            $('rKm').placeholder = guess ? 'About ' + guess : '';
+            hint(last ? `Last reading: ${num(last.km_reading).toLocaleString('en-IN')}` : '');
+        };
+        const showFull = () => pick($('rFull'), [[true, 'Full tank'], [false, 'Partial']], full, v => { full = v; showFull(); });
+        showCar();
+        showFull();
+        check();
+        ['rQty', 'rPrice', 'rTotal', 'rDate'].forEach(id => $(id).addEventListener('input', check));
+        $('rDate').addEventListener('input', showCar);
+
+        $('rSave').onclick = () => {
+            const entry = read();
+            const gap = missing(entry) || (full === null ? 'Choose full tank or partial.' : '');
+            if (gap) { hint(gap, true); if (!entry.km_reading) $('rKm').focus(); else $('rHint').scrollIntoView({ block: 'center' }); return; }
+            const warning = odometerWarning(entry);
+            if (warning && warning !== confirmed) {
+                confirmed = warning;
+                hint(warning, true);
+                $('rSave').textContent = 'Save anyway';
+                return;
+            }
+            saveNew(entry);
+        };
+
+        // The phone's position only describes the station if the fill was today.
+        if (date === today()) {
+            locate(c => {
+                const note = $('rNotes');
+                if (note) note.value = [note.value, `GPS: ${c.latitude.toFixed(4)}, ${c.longitude.toFixed(4)}`].filter(Boolean).join(' | ');
+            }, () => {}, { timeout: 4000, enableHighAccuracy: true });
+        }
+    }
+
+    /* ---------- Logs ---------- */
 
     function renderLogs() {
-        const container = document.getElementById("logList");
-        const isRawCoord = s => /^-?\d+\.?\d*,\s*-?\d+\.?\d*$/.test((s || '').trim());
-
-        const filtered = state.logFilter === 'ALL'
-            ? state.logs
-            : state.logs.filter(e => e.vehicle_name === state.logFilter);
-
-        if (!filtered.length) {
-            container.innerHTML = `<div class="text-center p-8 text-gray-400 font-black uppercase text-xs">No records found</div>`;
-            return;
-        }
-
-        const visible = filtered.slice(0, state.logVisible);
-        let lastMonth = '';
-        let html = '';
-
-        visible.forEach(e => {
-            const isFull = e.full_tank == true || e.full_tank == "true";
-            const dateKey = e.refill_date.split("T")[0];
-            const d = new Date(dateKey + 'T00:00:00');
-            const monthKey = d.toLocaleString('default', { month: 'short', year: 'numeric' }).toUpperCase();
-
-            if (monthKey !== lastMonth) {
-                html += `<div class="px-4 pt-3 pb-1 text-[0.65rem] font-black uppercase tracking-widest opacity-40 border-b border-[var(--border)] bg-[var(--bg)]">${esc(monthKey)}</div>`;
-                lastMonth = monthKey;
-            }
-
-            const eff = isFull ? state.efficiencies[`${dateKey}_${e.vehicle_name}`] : null;
-            let effColor = '', effText = '';
-            if (eff && eff > 0) {
-                effColor = eff >= 15 ? 'text-green-600' : (eff >= 10 ? 'text-yellow-600' : 'text-red-500');
-                effText = eff.toFixed(1);
-            }
-
-            const fuelType = (e.fuel_type || '').toLowerCase();
-            const fuelBadgeColor = fuelType === 'diesel' ? 'bg-yellow-100 text-yellow-800'
-                : fuelType === 'cng' ? 'bg-green-100 text-green-800'
-                : 'bg-blue-100 text-blue-800';
-
-            const location = e.pump_location && !isRawCoord(e.pump_location) ? e.pump_location : '';
-            const kmReading = parseFloat(e.km_reading);
-
-            html += `
-            <div class="log-card p-4 border-b-2 border-[var(--border)] last:border-0 grid grid-cols-[1fr_auto] gap-2 active:bg-black/5 transition-colors">
-                <div>
-                    <div class="text-[0.6rem] font-black opacity-50 uppercase tracking-tighter">${esc(dateKey)}</div>
-                    <div class="font-black text-sm uppercase">${esc(e.vehicle_name)}</div>
-                    <div class="flex items-center gap-2 mt-1 flex-wrap">
-                        <span class="text-[0.6rem] font-black border-2 border-[var(--border)] px-1.5 py-0.5 rounded bg-white text-black">${parseFloat(e.fuel_qty).toFixed(2)}L</span>
-                        <span class="text-[0.65rem] font-black ${isFull ? 'text-green-600' : 'text-orange-500'} uppercase">${isFull ? 'Full' : 'Partial'}</span>
-                        ${fuelType ? `<span class="text-[0.65rem] font-black px-1.5 py-0.5 rounded uppercase ${fuelBadgeColor}">${esc(fuelType)}</span>` : ''}
-                        ${effText ? `<span class="text-[0.6rem] font-black ${effColor} uppercase">${esc(effText)} KM/L</span>` : ''}
-                    </div>
-                    ${location ? `<div class="text-[0.6rem] opacity-60 mt-1 truncate max-w-[180px] font-medium italic">${esc(location)}</div>` : ''}
-                </div>
-                <div class="text-right flex flex-col justify-center">
-                    <div class="text-xl font-black leading-none">₹${parseFloat(e.refill_amount).toFixed(0)}</div>
-                    <div class="text-[0.6rem] font-black opacity-40 mt-1">₹${parseFloat(e.fuel_price).toFixed(2)}/L</div>
-                    ${kmReading > 0 ? `<div class="text-[0.6rem] font-black opacity-30 mt-0.5">↑ ${kmReading.toLocaleString('en-IN')} km</div>` : ''}
-                </div>
-            </div>`;
+        const values = new Map(state.vehicles.flatMap(v => mileage(v).map(m => [m.log, m.value])));
+        const list = state.logs.filter(l => !state.logFilter || l.vehicle_name === state.logFilter)
+            .sort((a, b) => dayOf(b).localeCompare(dayOf(a)) || num(b.km_reading) - num(a.km_reading));
+        const months = new Map();
+        list.forEach(l => {
+            const key = dayOf(l).slice(0, 7);
+            if (!months.has(key)) months.set(key, { total: 0, logs: [] });
+            months.get(key).total += num(l.refill_amount);
         });
+        const shown = list.slice(0, state.logVisible);
+        shown.forEach(l => months.get(dayOf(l).slice(0, 7)).logs.push(l));
 
-        if (filtered.length > state.logVisible) {
-            const remaining = Math.min(25, filtered.length - state.logVisible);
-            html += `<button onclick="state.logVisible += 25; renderLogs();" class="w-full py-3 text-[0.6rem] font-black uppercase tracking-widest opacity-50 hover:opacity-100 transition-opacity border-t-2 border-[var(--border)]">Load ${remaining} more ↓</button>`;
+        const isCoords = s => /^-?\d+\.?\d*,\s*-?\d+\.?\d*$/.test(String(s).trim());
+        const row = l => {
+            const station = l.pump_location && !isCoords(l.pump_location) ? ', ' + esc(l.pump_location) : '';
+            const value = values.get(l);
+            return `<button type="button" class="log" data-i="${shown.indexOf(l)}"><i style="background:${carLook(l.vehicle_name).paint}"></i>
+                <span><b>${esc(l.vehicle_name)}</b><small>${shortDate(dayOf(l))}${station}</small><small>${num(l.fuel_qty).toFixed(2)} L, ${isFull(l) ? 'full tank' : 'partial'}</small></span>
+                <span class="r"><b>${rupees(num(l.refill_amount))}</b><small>${value ? value.toFixed(1) + ' km/L' : ''}</small><small>Edit</small></span></button>`;
+        };
+        $('tab1').innerHTML = '<div id="logPick" class="seg cars" role="group" aria-label="Show"></div>' +
+            [...months].filter(([, m]) => m.logs.length).map(([key, m]) =>
+                `<div class="month"><span>${showDate(key + '-01', { month: 'long', year: 'numeric' })}</span><span>${rupees(m.total)}</span></div><div class="card list">${m.logs.map(row).join('')}</div>`).join('') +
+            (list.length > shown.length ? `<button type="button" id="moreLogs">Show more (${list.length - shown.length} left)</button>` : '') +
+            (list.length ? '' : '<p class="card">No refills yet. Add one from the Add screen.</p>');
+
+        const setFilter = v => { state.logFilter = v; state.logVisible = PAGE; renderLogs(); };
+        if (state.vehicles.length <= 3) pick($('logPick'), [['', 'All'], ...state.vehicles.map(carItem)], state.logFilter, setFilter);
+        else {
+            $('logPick').innerHTML = `<select aria-label="Vehicle"><option>All vehicles</option>${state.vehicles.map(v => `<option ${v === state.logFilter ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+            $('logPick').firstChild.onchange = e => setFilter(e.target.selectedIndex ? state.vehicles[e.target.selectedIndex - 1] : '');
         }
-
-        container.innerHTML = html;
+        if ($('moreLogs')) $('moreLogs').onclick = () => { state.logVisible += PAGE; renderLogs(); };
+        $('tab1').querySelectorAll('.log').forEach(b => { b.onclick = () => openEdit(shown[b.dataset.i]); });
     }
+
+    function openEdit(log) {
+        if (!log._row) return toast('Still refreshing. Try again in a moment.');
+        let car = log.vehicle_name, full = isFull(log), confirmed = '';
+        let fuel = String(log.fuel_type || 'petrol').toLowerCase();
+        const field = (id, label, value, type = 'number') => `<div><label for="${id}">${label}</label><input id="${id}" type="${type}" ${type === 'number' ? 'step="0.01" inputmode="decimal"' : ''} value="${esc(value)}"></div>`;
+        openSheet(`<h2>Edit refill</h2><div id="eCar" class="seg cars" role="group" aria-label="Vehicle"></div>
+            <div class="two"><div><label for="eDate">Date</label>${dateField('eDate', dayOf(log))}</div>${field('eKm', 'Odometer (km)', num(log.km_reading))}</div>
+            <div class="two">${field('eQty', 'Litres', num(log.fuel_qty))}${field('eTotal', 'Total ₹', num(log.refill_amount))}</div>
+            <p class="hint" id="eHint"></p>
+            <div id="eFull" class="seg" role="group" aria-label="Fill type"></div>
+            <div id="eFuel" class="seg" role="group" aria-label="Fuel"></div>
+            ${field('eStation', 'Station', log.pump_location, 'text')}${field('eNotes', 'Note', log.notes, 'text')}
+            <button type="button" class="pri big" id="eSave">Save changes</button>
+            <div class="two"><button type="button" data-close>Cancel</button><button type="button" id="eDelete" class="bad">Delete</button></div>`);
+        const draw = () => {
+            pickCar($('eCar'), car, v => { car = v; draw(); });
+            pick($('eFull'), [[true, 'Full tank'], [false, 'Partial']], full, v => { full = v; draw(); });
+            pick($('eFuel'), ['petrol', 'diesel', 'cng'].map(f => [f, f === 'cng' ? 'CNG' : capital(f)]), fuel, v => { fuel = v; draw(); });
+            const qty = num($('eQty').value);
+            $('eHint').className = 'hint';
+            $('eHint').textContent = qty ? `Price per litre: ₹${price().toFixed(2)}` : '';
+        };
+        // Keep the recorded price unless the litres or total changed.
+        const price = () => {
+            const qty = num($('eQty').value), total = num($('eTotal').value);
+            return qty === num(log.fuel_qty) && total === num(log.refill_amount) ? num(log.fuel_price) : Math.round(total / qty * 100) / 100;
+        };
+        draw();
+        $('eQty').oninput = $('eTotal').oninput = draw;
+
+        $('eSave').onclick = () => {
+            const entry = {
+                vehicle_name: car, km_reading: num($('eKm').value), fuel_qty: num($('eQty').value), refill_amount: num($('eTotal').value),
+                refill_date: $('eDate').value, pump_location: $('eStation').value.trim(), notes: $('eNotes').value.trim(), full_tank: full, fuel_type: fuel
+            };
+            const gap = missing(entry);
+            if (gap) return toast(gap);
+            entry.fuel_price = price();
+            const warning = odometerWarning(entry, log);
+            if (warning && warning !== confirmed) {
+                confirmed = warning;
+                $('eHint').className = 'hint bad';
+                $('eHint').textContent = warning;
+                $('eSave').textContent = 'Save anyway';
+                return;
+            }
+            change('Saving...', 'Changes saved', () => server('updateEntry', log._row, log, entry),
+                () => change('Undoing...', 'Change undone', () => server('updateEntry', log._row, entry, entryOf(log))));
+        };
+        $('eDelete').onclick = () => change('Deleting...', 'Refill deleted', () => server('deleteEntry', log._row, log),
+            () => change('Undoing...', 'Refill restored', () => server('saveEntryDirect', entryOf(log))));
+    }
+
+    // A log as the sheet stores it: date only, no row number.
+    function entryOf(log) {
+        const entry = { ...log, refill_date: dayOf(log) };
+        delete entry._row;
+        return entry;
+    }
+
+    async function change(doing, done, action, undo) {
+        busy(doing);
+        try {
+            await action();
+            closeSheet();
+            await syncData(true);
+            toast(done, undo);
+        } catch (err) {
+            if (err.stale) { closeSheet(); await syncData(true); }
+            toast(err.stale ? err.message : 'Not changed: ' + err.message);
+        } finally {
+            idle();
+        }
+    }
+
+    /* ---------- Stats ---------- */
 
     function renderStats() {
-        const grid = document.getElementById("statsGrid");
-        grid.innerHTML = "";
-        const allPointsMap = {};
-        const allDatesSet = new Set();
-        let fleetKm = 0, fleetLiters = 0, fleetSpend = 0;
-
-        state.vehicles.forEach((v, idx) => {
-            const logs = state.logs
-                .filter(e => e.vehicle_name === v)
-                .sort((a, b) => new Date(a.refill_date) - new Date(b.refill_date));
-
-            const fuel = logs.reduce((s, e) => s + (parseFloat(e.fuel_qty) || 0), 0);
-            const spend = logs.reduce((s, e) => s + (parseFloat(e.refill_amount) || 0), 0);
-            const odos = logs.map(e => parseFloat(e.km_reading) || 0).filter(k => k > 0);
-            const dist = odos.length > 1 ? Math.max(...odos) - Math.min(...odos) : 0;
-            const costPerKm = dist > 0 && spend > 0 ? (spend / dist).toFixed(2) : null;
-
-            const vEffVals = Object.entries(state.efficiencies)
-                .filter(([k]) => k.endsWith('_' + v))
-                .map(([, val]) => val);
-            const eff = vEffVals.length > 0
-                ? (vEffVals.reduce((a, b) => a + b, 0) / vEffVals.length).toFixed(2)
-                : "0.0";
-            const color = state.colors[idx % state.colors.length];
-
-            fleetKm += dist;
-            fleetLiters += fuel;
-            fleetSpend += spend;
-
-            allPointsMap[v] = {};
-            let accFuel = 0, lastFullKM = -1;
-            logs.forEach(log => {
-                const isFull = log.full_tank === true || log.full_tank === "true";
-                const km = parseFloat(log.km_reading);
-                const qty = parseFloat(log.fuel_qty);
-                if (isFull) {
-                    if (lastFullKM > 0) {
-                        const d = km - lastFullKM, f = accFuel + qty;
-                        if (d > 0 && f > 0) {
-                            const dk = log.refill_date.split("T")[0];
-                            allPointsMap[v][dk] = (d / f).toFixed(2);
-                            allDatesSet.add(dk);
-                        }
-                    }
-                    lastFullKM = km;
-                    accFuel = 0;
-                } else {
-                    accFuel += qty;
-                }
-            });
-
-            const effVals = Object.entries(allPointsMap[v])
-                .sort(([a], [b]) => a.localeCompare(b))
-                .map(([, val]) => parseFloat(val));
-            const allAvg = effVals.length ? effVals.reduce((a, b) => a + b, 0) / effVals.length : 0;
-            const recentSlice = effVals.slice(-3);
-            const recentAvg = recentSlice.length ? recentSlice.reduce((a, b) => a + b, 0) / recentSlice.length : 0;
-            let trendArrow = '→', trendCls = 'opacity-30';
-            if (effVals.length >= 2 && allAvg) {
-                const delta = (recentAvg - allAvg) / allAvg;
-                if (delta > 0.05) { trendArrow = '↑'; trendCls = 'text-green-600'; }
-                else if (delta < -0.05) { trendArrow = '↓'; trendCls = 'text-red-500'; }
-            }
-
-            const best = effVals.length ? Math.max(...effVals).toFixed(1) : null;
-            const worst = effVals.length ? Math.min(...effVals).toFixed(1) : null;
-
-            grid.innerHTML += `
-                <div class="neo-card p-4">
-                    <div class="flex justify-between items-start">
-                        <span class="text-xs font-black uppercase opacity-70">${esc(v)}</span>
-                        <div class="text-right leading-none">
-                            <span class="text-2xl font-black" style="color:${color}">${eff}</span>
-                            <span class="text-xs font-black opacity-60"> KM/L</span>
-                            ${effVals.length >= 2 ? `<span class="text-base font-black ${trendCls} ml-1">${trendArrow}</span>` : ''}
-                        </div>
-                    </div>
-                    ${best ? `<div class="flex gap-3 mt-2 text-[0.6rem] font-black uppercase">
-                        <span class="text-green-600">↑ Best ${best}</span>
-                        <span class="text-red-500">↓ Worst ${worst}</span>
-                        <span class="opacity-40">${effVals.length} fills</span>
-                    </div>` : ''}
-                    ${costPerKm ? `<div class="flex justify-between mt-2 pt-2 border-t border-[var(--border)] text-[0.6rem] font-black uppercase opacity-60">
-                        <span>₹${costPerKm}/km</span>
-                        <span>₹${Math.round(spend).toLocaleString('en-IN')} total</span>
-                    </div>` : ''}
-                </div>`;
+        const spent = (from, to) => state.logs.filter(l => dayOf(l) > daysAgo(from) && dayOf(l) <= daysAgo(to)).reduce((s, l) => s + num(l.refill_amount), 0);
+        const now = spent(30, 0), before = spent(60, 30);
+        const months = [5, 4, 3, 2, 1, 0].map(back => {
+            const d = new Date();
+            d.setDate(1);
+            d.setMonth(d.getMonth() - back);
+            const key = isoDay(d).slice(0, 7);
+            return { name: d.toLocaleDateString('en-IN', { month: 'short' }).slice(0, 3), sum: state.logs.filter(l => dayOf(l).startsWith(key)).reduce((s, l) => s + num(l.refill_amount), 0) };
         });
+        const top = Math.max(1, ...months.map(m => m.sum));
+        let allKm = 0;
 
-        const summaryBar = document.getElementById("statsSummaryBar");
-        if (summaryBar) {
-            summaryBar.innerHTML = [
-                { label: 'Tracked KM', value: fleetKm > 0 ? Math.round(fleetKm).toLocaleString('en-IN') : '—' },
-                { label: 'Total Liters', value: fleetLiters > 0 ? fleetLiters.toFixed(0) + ' L' : '—' },
-                { label: 'Total Spend', value: fleetSpend > 0 ? '₹' + Math.round(fleetSpend).toLocaleString('en-IN') : '—' }
-            ].map(item => `
-                <div>
-                    <p class="text-[0.65rem] font-black uppercase opacity-50 tracking-widest">${item.label}</p>
-                    <p class="text-base font-black">${item.value}</p>
-                </div>`).join('');
-        }
+        const cards = state.vehicles.map(car => {
+            const logs = logsOf(car).filter(l => num(l.km_reading) > 0), values = mileage(car).map(m => m.value);
+            const km = logs.length > 1 ? Math.max(...logs.map(l => num(l.km_reading))) - Math.min(...logs.map(l => num(l.km_reading))) : 0;
+            allKm += km;
+            if (!values.length) return `<div class="card stack"><h3>${carName(car)}</h3><p>Needs two full tanks to show mileage.</p></div>`;
+            const last = values[values.length - 1], usual = average(values.slice(0, -1)) || last;
+            const diff = (last - usual) / usual * 100;
+            // The first fill paid for distance we never tracked, so leave it out.
+            const cost = km ? logs.slice(1).reduce((s, l) => s + num(l.refill_amount), 0) / km : 0;
+            const verdict = Math.abs(diff) <= 2 ? 'Mileage is steady' : `Mileage is ${diff > 0 ? 'up' : 'down'}, ${Math.abs(diff).toFixed(0)}% ${diff > 0 ? 'above' : 'below'} its earlier average`;
+            return `<div class="card stack"><h3>${carName(car)}</h3>
+                <div class="two"><div><div class="num">${last.toFixed(1)}</div><p class="hint">km per litre, last tank</p></div><div><div class="num">₹${cost.toFixed(2)}</div><p class="hint">fuel cost per km</p></div></div>
+                <div><p class="${diff > 2 ? 'good' : diff < -2 ? 'bad' : ''}"><b>${verdict}</b></p><p class="hint">Average ${average(values).toFixed(1)}, best ${Math.max(...values).toFixed(1)}, lowest ${Math.min(...values).toFixed(1)}</p></div></div>`;
+        }).join('');
 
-        const sortedDates = Array.from(allDatesSet).sort();
-        let filteredDates = sortedDates;
-        if (state.chartPeriod !== 'ALL') {
-            const months = state.chartPeriod === '3M' ? 3 : 6;
-            const cutoff = new Date();
-            cutoff.setMonth(cutoff.getMonth() - months);
-            filteredDates = sortedDates.filter(d => d >= cutoff.toISOString().split('T')[0]);
-        }
-
-        const displayLabels = filteredDates.map(d => {
-            const dt = new Date(d + 'T00:00:00');
-            return dt.toLocaleString('default', { month: 'short' }) + ' ' + dt.getDate();
-        });
-
-        const pillContainer = document.getElementById("chartPeriodFilter");
-        if (pillContainer) {
-            pillContainer.innerHTML = ['3M', '6M', 'ALL'].map(p =>
-                `<button class="period-pill text-[0.6rem] font-black uppercase tracking-widest px-3 py-1.5 rounded border-2 border-[var(--border)] transition-colors ${state.chartPeriod === p ? 'bg-[var(--text)] text-[var(--card-bg)]' : 'bg-[var(--card-bg)] text-[var(--text)]'}" data-p="${p}" onclick="setChartPeriod('${p}')">${p}</button>`
-            ).join('');
-        }
-
-        const datasets = state.vehicles.map((v, idx) => {
-            if (!allPointsMap[v] || !Object.keys(allPointsMap[v]).length) return null;
-            const color = state.colors[idx % state.colors.length];
-            const chartData = filteredDates.map(date => allPointsMap[v][date] || null);
-            if (chartData.every(val => val === null)) return null;
-            return {
-                label: v,
-                data: chartData,
-                borderColor: color,
-                backgroundColor: color + '11',
-                tension: 0.3,
-                fill: true,
-                borderWidth: 3,
-                pointRadius: 4,
-                pointHoverRadius: 6,
-                spanGaps: true
-            };
-        }).filter(Boolean);
-
-        if (datasets.length === 0) {
-            grid.innerHTML += `<div class="neo-card p-6 text-center text-xs font-black uppercase opacity-50 col-span-full">Not enough data yet — log at least 2 full-tank refills per vehicle</div>`;
-            if (state.chart) { state.chart.destroy(); state.chart = null; }
-            return;
-        }
-
-        const isDark = document.body.getAttribute('data-theme') === 'dark';
-        const tickColor = isDark ? '#e0e0e0' : '#1a1a1a';
-        const gridColor = isDark ? '#ffffff22' : '#00000022';
-
-        if (state.chart) state.chart.destroy();
-        state.chart = new Chart(document.getElementById("effChart"), {
-            type: "line",
-            data: { labels: displayLabels, datasets },
-            options: {
-                responsive: true,
-                scales: {
-                    y: { grid: { color: gridColor }, ticks: { font: { weight: '800', size: 10 }, color: tickColor } },
-                    x: { grid: { display: false }, ticks: { font: { weight: '800', size: 10 }, color: tickColor, maxRotation: 45 } }
-                },
-                plugins: {
-                    legend: { labels: { font: { weight: '800' }, color: tickColor } },
-                    tooltip: {
-                        enabled: true,
-                        callbacks: {
-                            label: ctx => ctx.dataset.label + ': ' + ctx.parsed.y + ' KM/L'
-                        }
-                    }
-                }
-            }
-        });
+        const litres = state.logs.reduce((s, l) => s + num(l.fuel_qty), 0), total = state.logs.reduce((s, l) => s + num(l.refill_amount), 0);
+        $('tab2').innerHTML = `<div class="card"><h3>Fuel spend, last 30 days</h3><div class="num">${rupees(now)}</div>
+                ${before ? `<p class="${now > before ? 'bad' : 'good'}"><b>${rupees(Math.abs(now - before))} ${now > before ? 'more' : 'less'}</b> than the 30 days before</p>` : ''}
+                ${months.map(m => `<div class="bar"><span>${m.name}</span><i style="width:${Math.max(2, m.sum / top * 100)}%"></i><span>${rupees(m.sum)}</span></div>`).join('')}</div>
+            ${cards}
+            <div class="card"><h3>Mileage by tank (km per litre)</h3><div id="chartPick" class="seg" style="margin-top:8px" role="group" aria-label="Period"></div><svg id="effChart" role="img" aria-label="Mileage of each vehicle over time"></svg></div>
+            <div class="card"><h3>All time</h3><div class="three"><div><b>${Math.round(allKm).toLocaleString('en-IN')}</b><span class="hint">km tracked</span></div><div><b>${Math.round(litres).toLocaleString('en-IN')}</b><span class="hint">litres</span></div><div><b>${rupees(total)}</b><span class="hint">spent</span></div></div></div>`;
+        pick($('chartPick'), [[3, '3 months'], [6, '6 months'], [0, 'All']], state.chartMonths, v => { state.chartMonths = v; renderStats(); });
+        drawChart();
     }
 
-    function setChartPeriod(p) {
-        state.chartPeriod = p;
-        renderStats();
+    function drawChart() {
+        const svg = $('effChart');
+        if (!svg?.clientWidth) return;
+        const width = svg.clientWidth, right = width - 72;
+        const from = new Date();
+        from.setMonth(from.getMonth() - state.chartMonths);
+        const lines = state.vehicles.map(car => ({
+            car, color: lineColor(car),
+            points: mileage(car).filter(m => !state.chartMonths || dayOf(m.log) >= isoDay(from)).map(m => [+toDate(dayOf(m.log)), m.value])
+        })).filter(l => l.points.length);
+        const all = lines.flatMap(l => l.points);
+        if (!all.length) { svg.innerHTML = '<text x="0" y="24">No full tanks in this period.</text>'; return; }
+
+        const t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(...all.map(p => p[0]));
+        const low = Math.floor(Math.min(...all.map(p => p[1]))) - 0.5, high = Math.ceil(Math.max(...all.map(p => p[1]))) + 0.5;
+        const x = t => t1 === t0 ? (34 + right) / 2 : 34 + (t - t0) / (t1 - t0) * (right - 34);
+        const y = v => 160 - (v - low) / (high - low) * 145;
+        let html = '';
+        const step = Math.max(1, Math.round((high - low) / 4));
+        for (let v = Math.ceil(low); v <= high; v += step) html += `<line x1="30" x2="${right}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" opacity="0.2"/><text x="0" y="${y(v) + 4}">${v}</text>`;
+
+        // Push line-end names apart so they never overlap.
+        const names = lines.map(l => ({ l, y: y(l.points[l.points.length - 1][1]) })).sort((a, b) => a.y - b.y);
+        names.forEach((n, i) => { if (i) n.y = Math.max(n.y, names[i - 1].y + 17); });
+        names.forEach(({ l, y: nameY }) => {
+            const i = lines.indexOf(l);
+            html += `<polyline points="${l.points.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}" fill="none" stroke="${l.color}" stroke-width="3" ${i % 2 ? 'stroke-dasharray="7 4"' : ''}/>` +
+                l.points.map(p => i % 2 ? `<rect x="${x(p[0]) - 4}" y="${y(p[1]) - 4}" width="8" height="8" fill="${l.color}"/>` : `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4.500" fill="${l.color}"/>`).join('') +
+                `<text x="${right + 9}" y="${nameY + 4}" style="fill:${l.color}">${esc(l.car.length > 8 ? l.car.slice(0, 7) + '…' : l.car)}</text>`;
+        });
+        const label = t => shortDate(isoDay(new Date(t)));
+        html += t1 === t0 ? `<text x="${x(t0)}" y="184" text-anchor="middle">${label(t0)}</text>` : `<text x="30" y="184">${label(t0)}</text><text x="${right}" y="184" text-anchor="end">${label(t1)}</text>`;
+        svg.innerHTML = html;
     }
 
-    function renderMarket(m) {
-        document.getElementById("mCity").textContent = `REGION: ${m.city.toUpperCase()}`;
-        document.getElementById("mInsight").textContent = m.insight;
-        document.getElementById("mMarket").innerHTML = `
-            <div class="neo-card p-4 bg-[var(--primary)]/5">
-                <p class="text-[0.6rem] font-black uppercase opacity-60">Petrol</p>
-                <p class="text-2xl font-black">${m.petrol ? '₹' + m.petrol : 'N/A'}</p>
-            </div>
-            <div class="neo-card p-4 bg-[var(--primary)]/5">
-                <p class="text-[0.6rem] font-black uppercase opacity-60">Diesel</p>
-                <p class="text-2xl font-black">${m.diesel ? '₹' + m.diesel : 'N/A'}</p>
-            </div>`;
-        document.getElementById("mSources").innerHTML = (m.sources || []).map(s =>
-            `<a href="${safeUrl(s.url)}" target="_blank" rel="noopener noreferrer" class="block p-3 neo-card text-[0.65rem] font-black uppercase hover:bg-black/5 transition-colors">Source: ${esc(s.title)} ↗</a>`
-        ).join("");
+    /* ---------- Market ---------- */
+
+    const MARKET_KEY = 'fuellog_market';
+
+    function renderMarket() {
+        const m = state.market;
+        if (!m) { $('tab3').innerHTML = '<p class="card">No prices loaded yet.</p><button type="button" id="marketLoad">Load prices</button>'; $('marketLoad').onclick = loadMarket; return; }
+        const priceCard = (name, value) => `<div class="card"><h3>${name}</h3><div class="num">${num(value) ? '₹' + num(value).toFixed(2) : 'N/A'}</div></div>`;
+        const last = [...state.logs].sort((a, b) => dayOf(b).localeCompare(dayOf(a))).find(l => ['petrol', 'diesel'].includes(String(l.fuel_type).toLowerCase()) && num(l.fuel_price) > 0);
+        let compare = '';
+        if (last && num(m[String(last.fuel_type).toLowerCase()])) {
+            const diff = num(m[String(last.fuel_type).toLowerCase()]) - num(last.fuel_price);
+            compare = `<div class="card"><h3>Since your last refill</h3><p>You paid ₹${num(last.fuel_price).toFixed(2)} on ${shortDate(dayOf(last))}. ${Math.abs(diff) < 0.01 ? 'The price is the same today.' : `A 35 L fill costs <b class="${diff > 0 ? 'bad' : 'good'}">${rupees(Math.abs(diff) * 35)} ${diff > 0 ? 'more' : 'less'}</b> today.`}</p></div>`;
+        }
+        $('tab3').innerHTML = `<h2>${esc(m.city)} today</h2><div class="two">${priceCard('Petrol', m.petrol)}${priceCard('Diesel', m.diesel)}</div>${compare}
+            ${m.insight ? `<p class="card">${esc(m.insight)}</p>` : ''}
+            ${(m.sources || []).map(s => `<a class="card" href="${esc(safeUrl(s.url))}" target="_blank" rel="noopener noreferrer">Source: ${esc(s.title)}</a>`).join('')}
+            <button type="button" id="marketLoad">Refresh prices</button>`;
+        $('marketLoad').onclick = loadMarket;
+    }
+
+    function openMarket() {
+        try {
+            const saved = JSON.parse(sessionStorage.getItem(MARKET_KEY));
+            if (saved && Date.now() - saved.timestamp < 4 * 60 * 60 * 1000) state.market = saved.data;
+            else state.market = null;
+        } catch (e) { console.warn('Market cache read failed:', e); }
+        renderMarket();
+        if (!state.market) loadMarket();
     }
 
     function loadMarket() {
-        const CACHE_KEY = 'fuellog_market';
-        const CACHE_TTL = 4 * 60 * 60 * 1000;
-        try {
-            const cached = sessionStorage.getItem(CACHE_KEY);
-            if (cached) {
-                const { data, timestamp } = JSON.parse(cached);
-                if (Date.now() - timestamp < CACHE_TTL) {
-                    renderMarket(data);
-                    return;
-                }
+        busy('Checking live prices...');
+        locate(async c => {
+            try {
+                state.market = (await server('getMarketData', c.latitude, c.longitude, latestPrice())).market;
+                try { sessionStorage.setItem(MARKET_KEY, JSON.stringify({ data: state.market, timestamp: Date.now() })); } catch (e) { console.warn('Market cache write failed:', e); }
+                renderMarket();
+            } catch (err) {
+                toast('Prices unavailable: ' + err.message);
+            } finally {
+                idle();
             }
-        } catch (e) { console.warn("Market cache read failed:", e); }
-
-        ui.loading("Scanning live prices...");
-        navigator.geolocation.getCurrentPosition((p) => {
-            google.script.run
-                .withSuccessHandler((res) => {
-                    ui.hideLoading();
-                    if (!res?.success) return ui.toast(res.error || "Market API Error");
-                    try {
-                        sessionStorage.setItem(CACHE_KEY, JSON.stringify({ data: res.market, timestamp: Date.now() }));
-                    } catch (e) { console.warn("Market cache write failed:", e); }
-                    renderMarket(res.market);
-                })
-                .withFailureHandler(err => { ui.hideLoading(); ui.toast(err.message || "Market Data Unavailable"); })
-                .getMarketData(p.coords.latitude, p.coords.longitude, state.lastPrice);
-        }, () => { ui.hideLoading(); ui.toast("Location Denied"); });
+        }, () => { idle(); toast('Allow location to see local prices.'); }, { timeout: 10000, maximumAge: 600000 });
     }
 
-    function fetchGPS() {
-        navigator.geolocation.getCurrentPosition((p) => {
-            document.getElementById("pump-location").value = `${p.coords.latitude.toFixed(3)},${p.coords.longitude.toFixed(3)}`;
-        }, () => ui.toast("GPS Signal Lost"), { enableHighAccuracy: true, timeout: 5000 });
+    /* ---------- App ---------- */
+
+    const TABS = [
+        ['Add', 'M12 5v14M5 12h14', renderAdd],
+        ['Logs', 'M4 6h16M4 12h16M4 18h16', renderLogs],
+        ['Stats', 'M5 20v-7M12 20V4M19 20V9', renderStats],
+        ['Market', 'M7 5h10M7 9.500h10M7 5h3.500a4.500 4.500 0 0 1 0 9H7l7 6', openMarket]
+    ];
+
+    function setTab(index) {
+        state.tab = index;
+        $('nav').innerHTML = TABS.map(([name, path], i) => `<button type="button" class="${i === index ? 'on' : ''}" ${i === index ? 'aria-current="page"' : ''}><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}</button>`).join('');
+        [...$('nav').children].forEach((b, i) => { b.onclick = () => setTab(i); });
+        TABS.forEach((t, i) => { $('tab' + i).hidden = i !== index; });
+        $('saveBar').hidden = index !== 0;
+        document.querySelector('main').scrollTop = 0;
+        TABS[index][2]();
     }
 
-    function openScanner(force) {
-        const input = document.getElementById('cam');
-        force ? input.setAttribute('capture', 'environment') : input.removeAttribute('capture');
-        input.click();
+    // quiet: refresh in the background, without the waiting message.
+    async function syncData(quiet) {
+        if (!quiet) busy('Loading your refills...');
+        try {
+            const res = await server('getFuelData');
+            state.logs = res.data;
+            state.vehicles = res.vehicles.length ? res.vehicles : ['My Car'];
+            if (!state.vehicles.includes(state.car)) {
+                state.car = state.vehicles[0];
+                state.fuel = lastFuel(state.car);
+            }
+            if (!state.vehicles.includes(state.logFilter)) state.logFilter = '';
+            if (!$('fuel-price').value) $('fuel-price').value = latestPrice();
+            const stations = [...new Set(state.logs.map(l => String(l.pump_location || '').trim()).filter(Boolean))].sort();
+            $('stationOptions').innerHTML = stations.map(s => `<option value="${esc(s)}">`).join('');
+            [renderAdd, renderLogs, renderStats, renderMarket][state.tab]();
+        } catch (err) {
+            toast("Couldn't load your refills: " + err.message);
+        } finally {
+            if (!quiet) idle();
+        }
     }
 
-    function processImage(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement("canvas");
-                const max = 1200;
-                let w = img.width, h = img.height;
-                if (w > max || h > max) {
-                    if (w > h) { h *= max / w; w = max; }
-                    else { w *= max / h; h = max; }
-                }
-                canvas.width = w; canvas.height = h;
-                canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+    function setTheme(theme) {
+        document.documentElement.dataset.theme = theme;
+        try { localStorage.setItem('theme', theme); } catch (e) { console.warn('Theme not saved:', e); }
+    }
 
-                const targetIds = ['fuel-qty', 'fuel-price', 'refill-date', 'notes', 'fuelType'];
-                targetIds.forEach(id => document.getElementById(id).classList.add('shimmer'));
+    window.addEventListener('load', () => {
+        let theme = 'light';
+        try { theme = localStorage.getItem('theme') || 'light'; } catch (e) { console.warn('Theme not read:', e); }
+        setTheme(theme);
 
-                ui.loading("Scanning Receipt...");
-                google.script.run
-                    .withSuccessHandler((res) => {
-                        ui.hideLoading();
-                        targetIds.forEach(id => document.getElementById(id).classList.remove('shimmer'));
-                        if (!res?.success) return ui.toast(res.error || "AI Scan Failed");
-
-                        if (res.data.fuel_type) selectFuelType(res.data.fuel_type, true);
-                        const mapping = { 'fuel_qty': 'fuel-qty', 'fuel_price': 'fuel-price', 'refill_date': 'refill-date', 'vendor': 'pump-location', 'notes': 'notes' };
-                        // A date input silently blanks itself on any other format.
-                        if (!/^\d{4}-\d{2}-\d{2}$/.test(res.data.refill_date || '')) delete res.data.refill_date;
-                        Object.entries(mapping).forEach(([key, id]) => {
-                            const el = document.getElementById(id);
-                            if (res.data[key] && el) {
-                                el.value = res.data[key];
-                                el.classList.add('ring-2', 'ring-yellow-400');
-                                setTimeout(() => el.classList.remove('ring-2', 'ring-yellow-400'), 3000);
-                            }
-                        });
-                        updateDateDisplay();
-                        useQuantity();
-                        const notesField = document.getElementById('notes');
-                        const aiNotes = res.data.notes || "";
-                        fitNotes();
-                        // The phone's position only describes the station if the fill was today.
-                        if (res.data.refill_date !== todayLocal()) return ui.toast("Receipt scanned");
-                        navigator.geolocation.getCurrentPosition(
-                            (pos) => {
-                                const gpsString = `GPS: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;
-                                notesField.value = aiNotes ? `${aiNotes} | ${gpsString}` : gpsString;
-                                fitNotes();
-                                ui.toast("SCANNED + GPS ADDED");
-                            },
-                            () => {
-                                if (aiNotes) notesField.value = aiNotes;
-                                ui.toast("SCANNED (NO GPS)");
-                            },
-                            { timeout: 4000, enableHighAccuracy: true }
-                        );
-                    })
-                    .withFailureHandler(err => {
-                        ui.hideLoading();
-                        targetIds.forEach(id => document.getElementById(id).classList.remove('shimmer'));
-                        ui.toast("AI Error");
-                    })
-                    .processReceiptWithAI(canvas.toDataURL("image/jpeg", 0.7).split(",")[1]);
-            };
-            img.src = ev.target.result;
+        bindDate($('refill-date'));
+        $('tab0').onsubmit = submitForm;
+        $('km-reading').onfocus = () => { if (state.kmAuto) $('km-reading').select(); };
+        $('km-reading').oninput = () => { state.kmAuto = false; fillOdometer(); };
+        $('km-reading').onblur = () => { if (!$('km-reading').value) { state.kmAuto = true; fillOdometer(); } };
+        $('fuel-qty').oninput = () => { state.totalTyped = false; calculateTotal(); };
+        $('refill-total').oninput = () => { state.totalTyped = true; calculateTotal(); };
+        $('fuel-price').oninput = calculateTotal;
+        $('refill-date').addEventListener('input', fillOdometer);
+        $('noteBtn').onclick = () => { $('noteRow').hidden = false; $('noteBtn').hidden = true; $('notes').focus(); };
+        $('gpsBtn').onclick = () => locate(c => { $('pump-location').value = `${c.latitude.toFixed(3)},${c.longitude.toFixed(3)}`; },
+            () => toast("Couldn't get your location."), { enableHighAccuracy: true, timeout: 5000 });
+        $('scanBtn').onclick = openScan;
+        $('cam').onchange = scanFile;
+        $('themeBtn').onclick = () => {
+            setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+            if (state.tab === 2) renderStats();
         };
-        reader.readAsDataURL(file);
-    }
+        $('busy').addEventListener('cancel', e => e.preventDefault());
+        window.addEventListener('resize', drawChart);
+
+        resetForm();
+        setTab(0);
+        syncData();
+    });
 </script>

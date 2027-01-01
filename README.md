@@ -1,4 +1,4 @@
-# ⚡ Fuel Log AI // Protocol v2.11
+# ⚡ Fuel Log AI // Protocol v3.0
 
 > **Status:** UPLINK_ACTIVE  
 > **Theme:** Neo-Brutalist // Cyber-Yellow  
@@ -8,13 +8,21 @@
 
 Fuel Log AI — Mobile Receipt Scanning & Analytics
 
-**Version:** 2.11.0 (Fill Type & Editable Total)  
+**Version:** 3.0.0 (Redesign)  
 **Engine:** Gemini 3.5 Flash-Lite
 
 An AI-powered vehicle expense tracker built on **Google Apps Script** + **Gemini**.
 This application uses AI to scan fuel receipts and provide location-aware market insights.
 
-### 🌟 New in v2.11.0
+### 🌟 New in v3.0.0
+- **Check your receipt:** After a scan, review what was read, see warnings for mismatched totals or receipts already saved, then add the odometer and fill type.
+- **Edit and delete:** Tap any entry in Logs. Both can be undone.
+- **Odometer checks:** Estimates are marked, and readings that don't fit the vehicle ask for confirmation.
+- **Clearer Stats:** 30-day spend, cost per km, and mileage against each vehicle's own average.
+- **New layout:** Scan from any screen, Save always visible, and each vehicle in its own colour.
+- **Lighter:** No longer loads Tailwind or Chart.js.
+
+### v2.11.0
 - **Fill Type buttons:** Full Tank and Partial are two clear buttons beside the odometer.
 - **Editable total:** Type the rupee amount and the app fills in the litres, or type litres as before.
 
@@ -61,16 +69,17 @@ This application uses AI to scan fuel receipts and provide location-aware market
 
 | Feature | Description |
 | :--- | :--- |
-| 📷 **Scan Receipt Menu** | Single 📷 button expands to Camera (rear-camera) or Gallery sub-menu |
+| 📷 **Scan Receipt** | Button in the top bar of every screen; take a photo or choose from the gallery, then check the result before saving |
 | 🤖 **AI Receipt Decoding** | Gemini 3.5 Flash-Lite extracts Qty, Price, Vendor, City & Area from receipt images |
-| 📍 **GPS-Appended Notes** | After AI scan, GPS coordinates are fetched and appended to Notes automatically |
+| 📍 **GPS in Notes** | Coordinates are added to the note when the scanned receipt is from today |
 | 🗜️ **Image Compression** | Client-side resize to max 1200px + 0.7 JPEG quality before API call |
-| 🎖️ **Mission Report HUD** | **[NEW]** Animated bottom-sheet overlay showing KM/L efficiency and S–C Grade |
-| 🚗 **Smart Vehicle Selector** | Radio buttons (≤4 vehicles) or dropdown (5+), with dynamic index-based accent colors |
+| ✅ **Saved Summary** | Shows the km per litre for the tank and how it compares with the vehicle's average |
+| ✏️ **Edit & Delete** | Tap a log entry to change or remove it, with Undo |
+| 🚗 **Vehicle Selector** | Buttons (up to 4 vehicles) or drop-down (5+). Colours are set in `KNOWN_CARS` in `Scripts.html` |
 | 💰 **Live Market Scan** | GPS-based city lookup → Gemini fetches today's Petrol/Diesel prices with sources; cached 4 hrs in `sessionStorage` |
-| 📊 **Stats & Charts** | Per-vehicle KM/L summary + Chart.js efficiency trend line with tap-to-inspect tooltips |
-| 🃏 **Card Log View** | Last 50 refills as scannable cards with Efficiency Dots (🟢🟡🔴) |
-| 🌙 **Dark Mode** | Manual toggle (🌓), persisted via `localStorage`, full CSS-variable theming |
+| 📊 **Stats & Chart** | 30-day spend, six-month bars, per-vehicle mileage and cost per km, and a mileage line chart |
+| 🃏 **Logs** | Refills grouped by month with monthly totals, 50 at a time |
+| 🌙 **Dark Mode** | Manual toggle, persisted via `localStorage`, full CSS-variable theming |
 | 📝 **Station Autocomplete** | `<datalist>` suggests previously used pump locations |
 | ⚡ **Price Memory** | Auto-fills last recorded fuel price on new entry |
 | ⛽ **Fuel Types** | Petrol / Diesel / CNG |

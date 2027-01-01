@@ -6,6 +6,25 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [3.0.0] – 2027-01-01 · not yet deployed
+
+### Added
+- **Check your receipt:** scanned values are reviewed before saving. Warns when litres × price does not match the printed total, when numbers could not be read, and when the receipt looks already saved. Asks for the odometer and fill type.
+- **Edit and delete:** `updateEntry()` and `deleteEntry()` in `Code.gs`, with Undo in the app. Each first confirms that the sheet row is still the entry the user saw, and writes only the cells that changed.
+- **Odometer checks:** estimates are marked and need a second tap to save; readings that do not fit the vehicle's history ask for confirmation.
+- Market: comparison with the last price paid, and a Refresh button.
+
+### Changed
+- All screens redesigned: scan button in the top bar, Save always visible, dates as "01 Jan 2027", fuel type remembered per vehicle, vehicle colours and icons.
+- Stats: 30-day spend, six-month bars, cost per km, and mileage against the vehicle's own average. Replaces the S–C grade and the "STABLE" trend, which never changed.
+- Cost per km no longer counts the first fill, which paid for distance that was never tracked.
+- Sheet writes use a lock, and text starting with `=` or `+` is stored as text rather than run as a formula.
+
+### Removed
+- Tailwind CDN and Chart.js.
+
+---
+
 ## [2.11.0] – 2027-01-01 · GAS @170
 
 ### Added

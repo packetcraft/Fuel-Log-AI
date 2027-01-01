@@ -12,7 +12,7 @@ function doGet() {
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
     .setTitle('Fuel Log AI // Protocol')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -69,36 +69,102 @@ function getFuelData() {
     const priceIdx = headers.map(h => h.toString().trim()).indexOf('fuel_price');
     const lastPrice = rows.length > 0 && priceIdx >= 0 ? rows[rows.length - 1][priceIdx] : 0;
 
-    const formattedData = rows.map(row => {
-      const obj = {};
+    const formattedData = rows.map((row, i) => {
+      const obj = { _row: i + 2 }; // sheet row, used by updateEntry and deleteEntry
       headers.forEach((h, i) => {
         const val = row[i];
         obj[h.toString().trim()] = (val instanceof Date) ? Utilities.formatDate(val, timeZone, "yyyy-MM-dd'T'HH:mm:ss") : val;
       });
       return obj;
-    });
+    }).filter(obj => obj.vehicle_name);
     return { success: true, data: formattedData.reverse(), vehicles: vehicles, lastPrice: lastPrice };
   } catch (e) { return { success: false, error: e.toString() }; }
 }
 
-function saveEntryDirect(entry) {
+const ENTRY_FIELDS = ['vehicle_name', 'km_reading', 'fuel_qty', 'refill_amount', 'fuel_price', 'refill_date', 'pump_location', 'full_tank', 'notes', 'fuel_type'];
+const NUMERIC_FIELDS = ['km_reading', 'fuel_qty', 'refill_amount', 'fuel_price'];
+
+// Keeps known fields only, in the types the sheet expects.
+function cleanEntry_(entry) {
+  const clean = {};
+  ENTRY_FIELDS.forEach(f => {
+    if (entry[f] === undefined) return;
+    if (NUMERIC_FIELDS.includes(f)) clean[f] = parseFloat(entry[f]) || 0;
+    else if (f === 'full_tank') clean[f] = entry[f] === true || String(entry[f]).toLowerCase() === 'true';
+    else {
+      const text = String(entry[f]);
+      clean[f] = /^[=+]/.test(text) ? "'" + text : text; // never let text run as a formula
+    }
+  });
+  return clean;
+}
+
+function withLog_(action) {
+  const lock = LockService.getScriptLock();
   try {
+    if (!lock.tryLock(10000)) return { success: false, error: "The sheet is busy. Please try again." };
     initializeDatabase();
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const sheet = ss.getSheetByName('Log');
-    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(h => h.toString().trim());
+    const result = action(sheet, headers, ss.getSpreadsheetTimeZone());
+    SpreadsheetApp.flush();
+    return result;
+  } catch (e) {
+    return { success: false, error: e.toString() };
+  } finally {
+    lock.releaseLock();
+  }
+}
 
-    const numericFields = ['km_reading', 'fuel_qty', 'refill_amount', 'fuel_price'];
-    numericFields.forEach(f => { if (entry[f] !== undefined) entry[f] = parseFloat(entry[f]) || 0; });
-    if (entry.full_tank !== undefined) entry.full_tank = entry.full_tank === true || entry.full_tank === 'true';
+function comparable_(field, value, timeZone) {
+  if (field === 'refill_date') {
+    return value instanceof Date ? Utilities.formatDate(value, timeZone, 'yyyy-MM-dd') : String(value).split('T')[0];
+  }
+  if (NUMERIC_FIELDS.includes(field)) return String(parseFloat(value) || 0);
+  if (field === 'full_tank') return String(value).toLowerCase() === 'true' ? 'true' : 'false';
+  return String(value === undefined || value === null ? '' : value).trim();
+}
 
-    const newRow = headers.map(h => {
-      const key = h.toString().trim();
-      return (entry[key] !== undefined) ? entry[key] : "";
-    });
-    sheet.appendRow(newRow);
+// Rows move when someone sorts or deletes in the sheet, so confirm this row is still the entry the user saw.
+function rowMatches_(sheet, headers, timeZone, row, original) {
+  if (!original || !(row >= 2) || row > sheet.getLastRow()) return false;
+  const values = sheet.getRange(row, 1, 1, headers.length).getValues()[0];
+  return ['vehicle_name', 'refill_date', 'km_reading', 'fuel_qty', 'refill_amount'].every(f => {
+    const col = headers.indexOf(f);
+    return col >= 0 && comparable_(f, values[col], timeZone) === comparable_(f, original[f], timeZone);
+  });
+}
+
+const ROW_MOVED = { success: false, error: "This entry changed in the sheet. Refreshed: please try again.", stale: true };
+
+function saveEntryDirect(entry) {
+  return withLog_((sheet, headers) => {
+    const clean = cleanEntry_(entry);
+    sheet.appendRow(headers.map(h => clean[h] !== undefined ? clean[h] : ""));
     return { success: true };
-  } catch (e) { return { success: false, error: e.toString() }; }
+  });
+}
+
+function updateEntry(row, original, entry) {
+  return withLog_((sheet, headers, timeZone) => {
+    if (!rowMatches_(sheet, headers, timeZone, row, original)) return ROW_MOVED;
+    const clean = cleanEntry_(entry);
+    const values = sheet.getRange(row, 1, 1, headers.length).getValues()[0];
+    headers.forEach((h, i) => {
+      if (clean[h] === undefined) return;
+      if (comparable_(h, values[i], timeZone) !== comparable_(h, clean[h], timeZone)) sheet.getRange(row, i + 1).setValue(clean[h]);
+    });
+    return { success: true };
+  });
+}
+
+function deleteEntry(row, original) {
+  return withLog_((sheet, headers, timeZone) => {
+    if (!rowMatches_(sheet, headers, timeZone, row, original)) return ROW_MOVED;
+    sheet.deleteRow(row);
+    return { success: true };
+  });
 }
 
 function processReceiptWithAI(base64Image) {
