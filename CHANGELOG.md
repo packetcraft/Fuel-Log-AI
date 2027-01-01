@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [3.0.0] – 2027-01-01 · not yet deployed
+## [3.0.0] – 2027-01-01 · GAS @171
 
 ### Added
 - **Check your receipt:** scanned values are reviewed before saving. Warns when litres × price does not match the printed total, when numbers could not be read, and when the receipt looks already saved. Asks for the odometer and fill type.
