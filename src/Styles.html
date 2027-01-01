@@ -89,21 +89,22 @@
     .seg .on { background: var(--on, var(--yellow)); color: var(--on-ink, var(--black)); font-weight: 900; box-shadow: 2px 2px 0 var(--shadow); }
     .seg .add { flex: none; width: 44px; font-size: 20px; color: var(--ink); }
 
-    /* Fill type: each button is a tank, and <i> is the fuel with a wave on top */
+    /* Fill type: each button is a black tank and <i> is the fuel, with a wave on top. The label floats in the fuel. */
     .tanks button { position: relative; overflow: hidden; }
-    .tanks .on { background: #fff8cc; color: var(--black); }
-    .tanks span { position: relative; }
+    .tanks button:first-child { --level: 0%; --float: 0px; }
+    .tanks button:last-child { --level: 42%; --float: 7px; }
+    .tanks .on { background: #1a1a1a; color: #1a1a1a; }
+    .tanks span { position: relative; display: block; line-height: 1; }
+    .tanks .on span { transform: translateY(var(--float)); }
     .tanks i { position: absolute; inset: 0; background: var(--yellow); opacity: 0.22; transform: translateY(var(--level)); }
     .tanks .on i { opacity: 1; }
-    .tanks button:first-child { --level: 0%; }
-    .tanks button:last-child { --level: 52%; }
-    .tanks i::before { content: ""; position: absolute; left: -40px; right: 0; bottom: calc(100% - 1px); height: 7px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='7'%3E%3Cpath d='M0 7V4Q10-3 20 4T40 4V7z' fill='%23ffde03'/%3E%3C/svg%3E") repeat-x; }
+    .tanks i::before { content: ""; position: absolute; left: -40px; right: 0; bottom: calc(100% - 1px); height: 6px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='6'%3E%3Cpath d='M0 6V3.500Q10-0.500 20 3.500T40 3.500V6z' fill='%23ffde03'/%3E%3C/svg%3E") 0 0 / 40px 6px repeat-x; clip-path: inset(1px 0 0 0); }
     .tanks .pour i { animation: pour 0.9s cubic-bezier(0.3, 0.7, 0.3, 1); }
     .tanks .pour i::before { animation: slosh 0.6s linear 5; }
-    .tanks .pour span { animation: bob 0.5s ease-out 0.15s; }
-    @keyframes pour { 0% { transform: translateY(115%); } 55% { transform: translateY(calc(var(--level) - 12%)); } 78% { transform: translateY(calc(var(--level) + 7%)); } 100% { transform: translateY(var(--level)); } }
+    .tanks .pour span { animation: bob 0.9s ease-out; }
+    @keyframes pour { 0% { transform: translateY(115%); } 55% { transform: translateY(calc(var(--level) - 12%)); } 78% { transform: translateY(calc(var(--level) + 5%)); } 100% { transform: translateY(var(--level)); } }
     @keyframes slosh { to { transform: translateX(40px); } }
-    @keyframes bob { 40% { transform: translateY(-4px) rotate(-3deg); } 75% { transform: translateY(1px) rotate(2deg); } }
+    @keyframes bob { 0% { color: #fff; transform: none; } 25% { color: #1a1a1a; } 50% { transform: translateY(calc(var(--float) - 4px)) rotate(-4deg); } 78% { transform: translateY(calc(var(--float) + 1px)) rotate(2deg); } 100% { transform: translateY(var(--float)); } }
 
     .nm { display: inline-flex; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
     .nm > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
