@@ -289,6 +289,13 @@
         predictOdometer(v);
     }
 
+    // Grow the notes box to show all of its text.
+    function fitNotes() {
+        const el = document.getElementById('notes');
+        el.style.height = 'auto';
+        if (el.value) el.style.height = (el.scrollHeight + el.offsetHeight - el.clientHeight) + 'px';
+    }
+
     function useQuantity() {
         state.totalTyped = false;
         calculateTotal();
@@ -307,11 +314,11 @@
         if (state.totalTyped) {
             const t = parseFloat(totalEl.value) || 0;
             qtyEl.value = t > 0 && p > 0 ? (t / p).toFixed(2) : '';
-            qtyEl.classList.toggle('qty-empty', !qtyEl.value);
         } else {
             const q = parseFloat(qtyEl.value) || 0;
             totalEl.value = q > 0 && p > 0 ? (q * p).toFixed(2) : '';
         }
+        qtyEl.classList.toggle('qty-empty', !qtyEl.value);
     }
 
     function submitEntry(e) {
@@ -334,7 +341,7 @@
                 setFullTank(true);
                 state.totalTyped = false;
                 document.getElementById('fuel-qty').classList.add('qty-empty');
-                document.getElementById('notes').rows = 1;
+                fitNotes();
                 const firstRadio = document.querySelector('.vehicle-radio');
                 if (firstRadio) {
                     document.querySelectorAll('.vehicle-radio').forEach(d => d.classList.remove('selected'));
@@ -746,7 +753,7 @@
                         if (!res?.success) return ui.toast(res.error || "AI Scan Failed");
 
                         if (res.data.fuel_type) selectFuelType(res.data.fuel_type, true);
-                        const mapping = { 'fuel_qty': 'fuel-qty', 'fuel_price': 'fuel-price', 'refill_date': 'refill-date', 'notes': 'notes' };
+                        const mapping = { 'fuel_qty': 'fuel-qty', 'fuel_price': 'fuel-price', 'refill_date': 'refill-date', 'vendor': 'pump-location', 'notes': 'notes' };
                         // A date input silently blanks itself on any other format.
                         if (!/^\d{4}-\d{2}-\d{2}$/.test(res.data.refill_date || '')) delete res.data.refill_date;
                         Object.entries(mapping).forEach(([key, id]) => {
@@ -761,10 +768,14 @@
                         useQuantity();
                         const notesField = document.getElementById('notes');
                         const aiNotes = res.data.notes || "";
+                        fitNotes();
+                        // The phone's position only describes the station if the fill was today.
+                        if (res.data.refill_date !== todayLocal()) return ui.toast("Receipt scanned");
                         navigator.geolocation.getCurrentPosition(
                             (pos) => {
                                 const gpsString = `GPS: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;
                                 notesField.value = aiNotes ? `${aiNotes} | ${gpsString}` : gpsString;
+                                fitNotes();
                                 ui.toast("SCANNED + GPS ADDED");
                             },
                             () => {

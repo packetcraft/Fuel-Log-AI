@@ -162,8 +162,8 @@
                 </div>
 
                 <textarea name="notes" id="notes" placeholder="📝 Notes (AI results appear here)..." rows="1"
-                    onfocus="this.rows=4" onblur="if(!this.value)this.rows=1"
-                    class="neo-input text-sm transition-all duration-200"></textarea>
+                    oninput="fitNotes()"
+                    class="neo-input text-sm"></textarea>
 
                 <button type="submit" id="s" class="neo-btn w-full py-4 text-xl tracking-tighter">Save Log
                     Entry</button>

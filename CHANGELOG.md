@@ -10,6 +10,12 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 - **Editable total:** typing a rupee amount fills in the litres from the price. Changing the price keeps whichever value was typed and recalculates the other.
+- Receipt scan fills in the Station field.
+
+### Fixed
+- Notes box grows to show all of its text.
+- Quantity no longer keeps its "empty" border after a scan.
+- GPS is added to a scanned entry only when the receipt is from today.
 
 ### Changed
 - **Fill Type:** the `✓ Full / Partial` toggle beside the Odometer label is now two buttons, Full Tank and Partial, in their own field.
