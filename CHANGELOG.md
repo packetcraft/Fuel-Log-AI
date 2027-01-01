@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [3.2.0] – 2027-01-01 · not yet deployed
+## [3.2.0] – 2027-01-01 · GAS @173
 
 ### Added
 - The Save button fills like a tank: odometer, litres and price each add a third. An estimated odometer does not count until it is typed.
