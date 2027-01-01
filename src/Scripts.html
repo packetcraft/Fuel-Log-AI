@@ -1,6 +1,7 @@
 <script>
     const DAY = 864e5;
     const PAGE = 50;
+    const VERSION = '3.1.0';
 
     const state = {
         logs: [],
@@ -181,17 +182,20 @@
             .sort((a, b) => dayOf(a).localeCompare(dayOf(b)) || num(a.km_reading) - num(b.km_reading));
     }
 
-    // Full tank to full tank mileage. Returns [{ log, value }], oldest first.
+    // Full tank to full tank mileage. Returns [{ log, value, joined }], oldest first.
+    // joined: covers more than one tank, because a reading in between is missing.
     function mileage(car) {
         const out = [];
-        let last = 0, fuel = 0;
+        let last = 0, fuel = 0, joined = false;
         logsOf(car).forEach(log => {
             const km = num(log.km_reading);
             fuel += num(log.fuel_qty);
+            if (isFull(log) && km <= 0) joined = true;
             if (!isFull(log) || km <= 0) return;
-            if (last > 0 && km > last && fuel > 0) out.push({ log, value: (km - last) / fuel });
+            if (last > 0 && km > last && fuel > 0) out.push({ log, value: (km - last) / fuel, joined });
             last = km;
             fuel = 0;
+            joined = false;
         });
         return out;
     }
@@ -218,6 +222,90 @@
             return `That is ${Math.round(km - num(before.km_reading)).toLocaleString('en-IN')} km since the last refill. Right car?`;
         }
         return '';
+    }
+
+    // Warnings before a new refill is saved. Joined into one, so a second tap confirms them all.
+    function newEntryWarning(entry) {
+        const old = entry.refill_date < daysAgo(60) ? `The date is ${showDate(entry.refill_date)}. Is that right?` : '';
+        return [old, odometerWarning(entry)].filter(Boolean).join(' ');
+    }
+
+    // A misread date usually has day and year swapped (21-08-26 read as 2021-08-26), a wrong year,
+    // or day and month swapped. Returns the version that falls between from and to, if any.
+    function repairDate(iso, from, to) {
+        const [y, m, d] = iso.split('-');
+        const tries = [`20${d}-${m}-${y.slice(2)}`, ...[...new Set([from.slice(0, 4), to.slice(0, 4)])].flatMap(year => [`${year}-${m}-${d}`, `${year}-${d}-${m}`])];
+        return tries.find(t => t !== iso && !isNaN(toDate(t)) && isoDay(toDate(t)) === t && t >= from && t <= to) || '';
+    }
+
+    /* ---------- Entries that need a look ---------- */
+
+    // Fuel used since the last known reading, as a share of the fuel used until the next one.
+    function guessMissingKm(log) {
+        const logs = logsOf(log.vehicle_name), at = logs.indexOf(log);
+        const from = logs.slice(0, at).findLastIndex(l => num(l.km_reading) > 0);
+        const to = logs.findIndex((l, i) => i > at && num(l.km_reading) > 0);
+        if (from < 0 || to < 0) return 0;
+        const fuel = (a, b) => logs.slice(a + 1, b + 1).reduce((s, l) => s + num(l.fuel_qty), 0);
+        const start = num(logs[from].km_reading), end = num(logs[to].km_reading);
+        return end > start && fuel(from, to) > 0 ? Math.round(start + (end - start) * fuel(from, at) / fuel(from, to)) : 0;
+    }
+
+    // Dates should rise with the odometer. Keep the longest run that does; the rest do not fit.
+    function misfits(car) {
+        const logs = state.logs.filter(l => l.vehicle_name === car && num(l.km_reading) > 0)
+            .sort((a, b) => num(a.km_reading) - num(b.km_reading) || dayOf(a).localeCompare(dayOf(b)));
+        const best = [];
+        logs.forEach((log, i) => {
+            best[i] = { size: 1, before: -1 };
+            for (let j = 0; j < i; j++) if (dayOf(logs[j]) <= dayOf(log) && best[j].size + 1 > best[i].size) best[i] = { size: best[j].size + 1, before: j };
+        });
+        const keep = new Set();
+        let i = best.reduce((top, b, n) => top < 0 || b.size > best[top].size ? n : top, -1);
+        while (i >= 0) { keep.add(i); i = best[i].before; }
+        return logs.map((log, n) => {
+            if (keep.has(n)) return null;
+            const before = [...keep].filter(k => k < n).sort((a, b) => b - a)[0], after = [...keep].filter(k => k > n).sort((a, b) => a - b)[0];
+            const date = repairDate(dayOf(log), before === undefined ? '2000-01-01' : dayOf(logs[before]), after === undefined ? today() : dayOf(logs[after]));
+            return { log, date };
+        }).filter(Boolean);
+    }
+
+    const IGNORED_KEY = 'ignoredEntries';
+    const entryKey = l => [l.vehicle_name, dayOf(l), l.fuel_qty].join('|');
+    function ignored() { try { return JSON.parse(localStorage.getItem(IGNORED_KEY)) || []; } catch { return []; } }
+
+    function findIssues() {
+        const skip = ignored();
+        return state.vehicles.flatMap(car => [
+            ...misfits(car),
+            ...logsOf(car).filter(l => num(l.km_reading) <= 0).map(log => ({ log, noKm: true }))
+        ]).filter(issue => !skip.includes(entryKey(issue.log)));
+    }
+
+    function issuesCard(issues) {
+        if (!issues.length) return '';
+        return `<div class="card stack" id="issues"><h3>Needs a look</h3>${issues.slice(0, 5).map(({ log, date, noKm }, i) => {
+            const km = num(log.km_reading).toLocaleString('en-IN');
+            const guess = noKm && guessMissingKm(log);
+            const text = noKm
+                ? `${showDate(dayOf(log))}: no odometer reading. ${guess ? `It was about ${guess.toLocaleString('en-IN')} km. ` : ''}Mileage is worked out across both tanks, so you can leave it.`
+                : `${showDate(dayOf(log))} doesn't fit with ${km} km.${date ? ` Probably ${showDate(date)}.` : ' Check the date and the odometer.'}`;
+            return `<div class="issue">${carName(log.vehicle_name)}<p>${text}</p><div class="two">
+                ${date ? `<button type="button" class="pri" data-fix="${i}">Use ${shortDate(date)} ${date.slice(0, 4)}</button>` : `<button type="button" data-skip="${i}">Leave it</button>`}
+                <button type="button" data-edit="${i}">Edit</button></div></div>`;
+        }).join('')}${issues.length > 5 ? `<p class="hint">And ${issues.length - 5} more.</p>` : ''}</div>`;
+    }
+
+    function bindIssues(issues) {
+        const on = (name, action) => $('tab2').querySelectorAll(`[data-${name}]`).forEach(b => { b.onclick = () => action(issues[b.dataset[name]]); });
+        on('edit', ({ log }) => openEdit(log));
+        on('skip', ({ log }) => {
+            try { localStorage.setItem(IGNORED_KEY, JSON.stringify([...ignored(), entryKey(log)])); } catch { return toast("This browser can't remember that."); }
+            renderStats();
+        });
+        on('fix', ({ log, date }) => change('Saving...', `Date changed to ${showDate(date)}`, () => server('updateEntry', log._row, log, { refill_date: date }),
+            () => change('Undoing...', 'Change undone', () => server('updateEntry', log._row, { ...log, refill_date: date }, { refill_date: dayOf(log) }))));
     }
 
     function missing(entry) {
@@ -311,7 +399,7 @@
         };
         const gap = missing(entry);
         if (gap) return toast(gap);
-        const warning = state.kmAuto ? 'The odometer is still an estimate.' : odometerWarning(entry);
+        const warning = [state.kmAuto ? 'The odometer is still an estimate.' : '', newEntryWarning(entry)].filter(Boolean).join(' ');
         if (warning && state.confirmed !== warning) {
             state.confirmed = warning;
             $('kmHint').className = 'hint bad';
@@ -517,7 +605,11 @@
                     ? `<p class="warn">The numbers don't match. ${entry.fuel_qty} L × ₹${entry.fuel_price.toFixed(2)} is ₹${expected.toFixed(2)}, but the total reads ₹${entry.refill_amount.toFixed(2)}.</p>`
                     : '<p class="ok">Litres × price matches the printed total.</p>');
             }
+            const odd = entry.refill_date && (entry.refill_date > today() || entry.refill_date < daysAgo(60));
+            const better = odd ? repairDate(entry.refill_date, daysAgo(60), today()) : '';
+            if (odd) messages.unshift(`<p class="warn">The date reads ${showDate(entry.refill_date)}. ${better ? 'It may have been misread.' : 'Please check it.'}</p>${better ? `<button type="button" id="rBetter">Use ${showDate(better)}</button>` : ''}`);
             $('rMsg').innerHTML = messages.join('');
+            if (better) $('rBetter').onclick = () => { $('rDate').value = better; $('rDate').dispatchEvent(new Event('input')); };
             $('rSave').textContent = same ? 'Save anyway' : 'Save refill';
         };
         const hint = (text, bad) => { $('rHint').className = bad ? 'hint bad' : 'hint'; $('rHint').textContent = text; };
@@ -538,7 +630,7 @@
             const entry = read();
             const gap = missing(entry);
             if (gap) { hint(gap, true); if (!entry.km_reading) $('rKm').focus(); else $('rHint').scrollIntoView({ block: 'center' }); return; }
-            const warning = odometerWarning(entry);
+            const warning = newEntryWarning(entry);
             if (warning && warning !== confirmed) {
                 confirmed = warning;
                 hint(warning, true);
@@ -579,7 +671,7 @@
             const value = values.get(l);
             return `<button type="button" class="log" data-i="${shown.indexOf(l)}"><i style="background:${carLook(l.vehicle_name).paint}"></i>
                 <span><b>${esc(l.vehicle_name)}</b><small>${shortDate(dayOf(l))}${station}</small><small>${num(l.fuel_qty).toFixed(2)} L, ${isFull(l) ? 'full tank' : 'partial'}</small></span>
-                <span class="r"><b>${rupees(num(l.refill_amount))}</b><small>${value ? value.toFixed(1) + ' km/L' : ''}</small><small>Edit</small></span></button>`;
+                <span class="r"><b>${rupees(num(l.refill_amount))}</b><small>${num(l.km_reading) > 0 ? value ? value.toFixed(1) + ' km/L' : '' : 'No odometer'}</small><small>Edit</small></span></button>`;
         };
         $('tab1').innerHTML = '<div id="logPick" class="seg cars" role="group" aria-label="Show"></div>' +
             [...months].filter(([, m]) => m.logs.length).map(([key, m]) =>
@@ -603,7 +695,7 @@
         let fuel = String(log.fuel_type || 'petrol').toLowerCase();
         const field = (id, label, value, type = 'number') => `<div><label for="${id}">${label}</label><input id="${id}" type="${type}" ${type === 'number' ? 'step="0.01" inputmode="decimal"' : ''} value="${esc(value)}"></div>`;
         openSheet(`<h2>Edit refill</h2><div id="eCar" class="seg cars" role="group" aria-label="Vehicle"></div>
-            <div class="two"><div><label for="eDate">Date</label>${dateField('eDate', dayOf(log))}</div>${field('eKm', 'Odometer (km)', num(log.km_reading))}</div>
+            <div class="two"><div><label for="eDate">Date</label>${dateField('eDate', dayOf(log))}</div>${field('eKm', 'Odometer (km)', num(log.km_reading) || '')}</div>
             <div class="two">${field('eQty', 'Litres', num(log.fuel_qty))}${field('eTotal', 'Total ₹', num(log.refill_amount))}</div>
             <p class="hint" id="eHint"></p>
             <div id="eFull" class="seg" role="group" aria-label="Fill type"></div>
@@ -625,6 +717,8 @@
             return qty === num(log.fuel_qty) && total === num(log.refill_amount) ? num(log.fuel_price) : Math.round(total / qty * 100) / 100;
         };
         draw();
+        const noKm = num(log.km_reading) <= 0, guess = noKm && guessMissingKm(log);
+        if (guess) $('eKm').placeholder = 'About ' + guess;
         $('eQty').oninput = $('eTotal').oninput = draw;
 
         $('eSave').onclick = () => {
@@ -632,10 +726,12 @@
                 vehicle_name: car, km_reading: num($('eKm').value), fuel_qty: num($('eQty').value), refill_amount: num($('eTotal').value),
                 refill_date: $('eDate').value, pump_location: $('eStation').value.trim(), notes: $('eNotes').value.trim(), full_tank: full, fuel_type: fuel
             };
-            const gap = missing(entry);
+            // An entry that never had a reading may stay without one.
+            const stillNoKm = noKm && !entry.km_reading;
+            const gap = missing(stillNoKm ? { ...entry, km_reading: 1 } : entry);
             if (gap) return toast(gap);
             entry.fuel_price = price();
-            const warning = odometerWarning(entry, log);
+            const warning = stillNoKm ? '' : odometerWarning(entry, log);
             if (warning && warning !== confirmed) {
                 confirmed = warning;
                 $('eHint').className = 'hint bad';
@@ -695,7 +791,10 @@
             const last = values[values.length - 1], usual = average(values.slice(0, -1)) || last;
             const diff = (last - usual) / usual * 100;
             // The first fill paid for distance we never tracked, so leave it out.
-            const cost = km ? logs.slice(1).reduce((s, l) => s + num(l.refill_amount), 0) / km : 0;
+            // Fills without a reading still cost money, so count every fill up to the last reading.
+            const every = logsOf(car);
+            const paid = every.slice(every.indexOf(logs[0]) + 1, every.indexOf(logs[logs.length - 1]) + 1);
+            const cost = km ? paid.reduce((s, l) => s + num(l.refill_amount), 0) / km : 0;
             const verdict = Math.abs(diff) <= 2 ? 'Mileage is steady' : `Mileage is ${diff > 0 ? 'up' : 'down'}, ${Math.abs(diff).toFixed(0)}% ${diff > 0 ? 'above' : 'below'} its earlier average`;
             return `<div class="card stack"><h3>${carName(car)}</h3>
                 <div class="two"><div><div class="num">${last.toFixed(1)}</div><p class="hint">km per litre, last tank</p></div><div><div class="num">₹${cost.toFixed(2)}</div><p class="hint">fuel cost per km</p></div></div>
@@ -703,13 +802,16 @@
         }).join('');
 
         const litres = state.logs.reduce((s, l) => s + num(l.fuel_qty), 0), total = state.logs.reduce((s, l) => s + num(l.refill_amount), 0);
-        $('tab2').innerHTML = `<div class="card"><h3>Fuel spend, last 30 days</h3><div class="num">${rupees(now)}</div>
+        const issues = findIssues();
+        $('tab2').innerHTML = `${issuesCard(issues)}<div class="card"><h3>Fuel spend, last 30 days</h3><div class="num">${rupees(now)}</div>
                 ${before ? `<p class="${now > before ? 'bad' : 'good'}"><b>${rupees(Math.abs(now - before))} ${now > before ? 'more' : 'less'}</b> than the 30 days before</p>` : ''}
                 ${months.map(m => `<div class="bar"><span>${m.name}</span><i style="width:${Math.max(2, m.sum / top * 100)}%"></i><span>${rupees(m.sum)}</span></div>`).join('')}</div>
             ${cards}
-            <div class="card"><h3>Mileage by tank (km per litre)</h3><div id="chartPick" class="seg" style="margin-top:8px" role="group" aria-label="Period"></div><svg id="effChart" role="img" aria-label="Mileage of each vehicle over time"></svg></div>
+            <div class="card"><h3>Mileage by tank (km per litre)</h3><div id="chartPick" class="seg" style="margin-top:8px" role="group" aria-label="Period"></div><svg id="effChart" role="img" aria-label="Mileage of each vehicle over time"></svg><p class="hint" id="joinedHint" hidden>Hollow point: covers more than one tank, because an odometer reading is missing.</p></div>
             <div class="card"><h3>All time</h3><div class="three"><div><b>${Math.round(allKm).toLocaleString('en-IN')}</b><span class="hint">km tracked</span></div><div><b>${Math.round(litres).toLocaleString('en-IN')}</b><span class="hint">litres</span></div><div><b>${rupees(total)}</b><span class="hint">spent</span></div></div></div>
-            <div><span class="lab">Appearance</span><div id="themePick" class="seg" role="group" aria-label="Appearance"></div></div>`;
+            <div><span class="lab">Appearance</span><div id="themePick" class="seg" role="group" aria-label="Appearance"></div></div>
+            <p class="hint" id="version">Version ${VERSION}</p>`;
+        bindIssues(issues);
         pick($('themePick'), [['', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], appearance(), setAppearance);
         pick($('chartPick'), [[3, '3 months'], [6, '6 months'], [0, 'All']], state.chartMonths, v => { state.chartMonths = v; renderStats(); });
         drawChart();
@@ -723,9 +825,10 @@
         from.setMonth(from.getMonth() - state.chartMonths);
         const lines = state.vehicles.map(car => ({
             car, color: lineColor(car),
-            points: mileage(car).filter(m => !state.chartMonths || dayOf(m.log) >= isoDay(from)).map(m => [+toDate(dayOf(m.log)), m.value])
+            points: mileage(car).filter(m => !state.chartMonths || dayOf(m.log) >= isoDay(from)).map(m => [+toDate(dayOf(m.log)), m.value, m.joined])
         })).filter(l => l.points.length);
         const all = lines.flatMap(l => l.points);
+        $('joinedHint').hidden = !all.some(p => p[2]);
         if (!all.length) { svg.innerHTML = '<text x="0" y="24">No full tanks in this period.</text>'; return; }
 
         const t0 = Math.min(...all.map(p => p[0])), t1 = Math.max(...all.map(p => p[0]));
@@ -742,7 +845,10 @@
         names.forEach(({ l, y: nameY }) => {
             const i = lines.indexOf(l);
             html += `<polyline points="${l.points.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}" fill="none" stroke="${l.color}" stroke-width="3" ${i % 2 ? 'stroke-dasharray="7 4"' : ''}/>` +
-                l.points.map(p => i % 2 ? `<rect x="${x(p[0]) - 4}" y="${y(p[1]) - 4}" width="8" height="8" fill="${l.color}"/>` : `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4.500" fill="${l.color}"/>`).join('') +
+                l.points.map(p => {
+                    const look = `fill="${p[2] ? 'var(--card)' : l.color}" stroke="${l.color}" stroke-width="${p[2] ? 2.5 : 0}"`;
+                    return i % 2 ? `<rect x="${x(p[0]) - 4}" y="${y(p[1]) - 4}" width="8" height="8" ${look}/>` : `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4.500" ${look}/>`;
+                }).join('') +
                 `<text x="${right + 9}" y="${nameY + 4}" style="fill:${l.color}">${esc(l.car.length > 8 ? l.car.slice(0, 7) + '…' : l.car)}</text>`;
         });
         const label = t => shortDate(isoDay(new Date(t)));

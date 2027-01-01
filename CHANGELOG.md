@@ -11,6 +11,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 ### Added
 - The vehicle drives in on the "Refill saved" screen and the mileage counts up.
 - A beam sweeps over the receipt photo while it is read.
+- **Needs a look:** a card in Stats lists entries whose date does not fit the odometer, with a suggested date to accept, and entries without an odometer reading. Nothing changes until it is tapped, and date fixes can be undone.
+- Hollow points on the mileage chart where a missing reading joins two tanks.
+- New refills ask for confirmation when the date is over 60 days old, and the receipt check suggests a corrected date when one was probably misread.
+- Version number at the bottom of Stats.
 - A cheer with confetti for a vehicle's best tank (after at least three earlier ones) and for each 10,000 km passed.
 
 ### Changed
@@ -18,6 +22,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 - Location is added to the note after every scan. For a receipt not from today it is marked "Scanned at GPS", since the phone may no longer be at the station. Falls back to an approximate position, and says so when none is available.
 - Notes are multi-line, so long ones can be read in full.
 - Animations are off when the phone asks for reduced motion.
+- Receipt prompt tells the AI that Indian dates are day first, and what today's date is.
+
+### Fixed
+- Cost per km left out fills that had no odometer reading.
 
 ---
 

@@ -89,7 +89,7 @@ function cleanEntry_(entry) {
   const clean = {};
   ENTRY_FIELDS.forEach(f => {
     if (entry[f] === undefined) return;
-    if (NUMERIC_FIELDS.includes(f)) clean[f] = parseFloat(entry[f]) || 0;
+    if (NUMERIC_FIELDS.includes(f)) clean[f] = entry[f] === '' ? '' : parseFloat(entry[f]) || 0;
     else if (f === 'full_tank') clean[f] = entry[f] === true || String(entry[f]).toLowerCase() === 'true';
     else {
       const text = String(entry[f]);
@@ -170,7 +170,8 @@ function deleteEntry(row, original) {
 function processReceiptWithAI(base64Image) {
   if (!GEMINI_API_KEY) return { success: false, error: "GEMINI_API_KEY not configured in Script Properties." };
 
-  const promptText = `Analyze this fuel receipt image and extract data into the specified format. Focus on vendor, total volume, rate, total cost, date, and location.`;
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  const promptText = `Analyze this fuel receipt image and extract data into the specified format. Focus on vendor, total volume, rate, total cost, date, and location. This is an Indian receipt, so dates are printed day first: 21-08-26 means 21 August 2026, which is 2026-08-21. Today is ${today}; the receipt is usually recent and never in the future.`;
 
   const payload = {
     "contents": [{
