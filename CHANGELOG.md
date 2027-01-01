@@ -8,6 +8,10 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- `npm test`: page lint, backend and screen checks, kept in `tests/`.
+- `AGENTS.md`: a handover guide for AI agents.
+
 ### Documentation
 - README rewritten for people who use the app, with new screenshots, setup steps, privacy notes and common questions.
 - Setup now starts from a ready-made Google Sheet to copy, instead of pasting four files.

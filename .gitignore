@@ -21,3 +21,9 @@ Thumbs.db
 # Build artifacts
 dist/
 build/
+
+# Private notes and real data: never commit
+private/
+
+# Test screenshots
+tests/output/

@@ -79,13 +79,25 @@ Turn on the Apps Script API at [script.google.com/home/usersettings](https://scr
 | `clasp pull` | Downloads the online code. It **overwrites local files**, so commit first |
 | `clasp deployments` | Lists deployments and their IDs |
 
-The test link uses the same sheet as the live app, so test entries are real entries. There are no automated tests in this repository yet, and ESLint doesn't cover the script inside `Scripts.html`.
+The test link uses the same sheet as the live app, so test entries are real entries.
+
+## Tests
+
+`npm test` runs these at the same time. It needs Google Chrome, and uses made-up data.
+
+| File | What it checks |
+| :--- | :--- |
+| `tests/lint-page.cjs` | The script inside `Scripts.html`, which `npm run lint` doesn't cover |
+| `tests/backend.cjs` | `Code.gs` against a fake sheet |
+| `tests/ui.cjs` | Every screen in Chrome at phone size. Screenshots go to `tests/output/` |
+
+`node tests/readme-screenshots.cjs` retakes the README pictures. `bash tests/compare-online.sh [commit]` checks that the code online matches a commit, and changes nothing. AI scans and Google sign-in are replaced with stand-ins, so try those on a phone.
 
 ## Release
 
 1. Raise the version in `package.json`, and in `VERSION` in `src/Scripts.html`.
 2. Add an entry to `CHANGELOG.md`.
-3. Run `clasp push --force` and check the `/dev` link on a phone.
+3. Run `npm test`, then `clasp push --force`, and check the `/dev` link on a phone.
 4. Update the live deployment **in place**, which keeps its link:
 
    ```bash

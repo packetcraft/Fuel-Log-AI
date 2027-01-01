@@ -4,7 +4,7 @@
   "description": "AI-powered fuel receipt scanner and expense tracker built on Google Apps Script.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node tests/run.cjs",
     "push": "clasp push",
     "push:force": "clasp push --force",
     "deploy": "clasp push --force && clasp deploy",
@@ -29,6 +29,7 @@
     "eslint": "^10.1.0",
     "eslint-plugin-googleappsscript": "^1.0.5",
     "globals": "^17.4.0",
-    "husky": "^9.1.7"
+    "husky": "^9.1.7",
+    "playwright-core": "^1.66.1"
   }
 }
