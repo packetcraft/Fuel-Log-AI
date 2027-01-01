@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [2.11.0] – 2027-01-01 · not yet deployed
+## [2.11.0] – 2027-01-01 · GAS @170
 
 ### Added
 - **Editable total:** typing a rupee amount fills in the litres from the price. Changing the price keeps whichever value was typed and recalculates the other.
