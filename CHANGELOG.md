@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [2.10.0] – 2027-01-01 · not yet deployed
+## [2.10.0] – 2027-01-01 · GAS @169
 
 ### Fixed
 - **Failed saves looked successful:** `submitEntry()` now checks the backend result, shows the error, and keeps the form contents.
