@@ -6,7 +6,7 @@ Versioning follows [Semantic Versioning](https://semver.org/).
 
 ---
 
-## [3.1.0] – 2027-01-01 · not yet deployed
+## [3.1.0] – 2027-01-01 · GAS @172
 
 ### Added
 - The vehicle drives in on the "Refill saved" screen and the mileage counts up.
